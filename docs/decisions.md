@@ -1,0 +1,16 @@
+# Hands Up: decision log
+
+Decisions made after the [handoff](Hands-Up-Handoff.md). Where they conflict, these override the handoff.
+
+| Date | Decision | Why |
+|---|---|---|
+| 2026-12-21 | Script and spreadsheets are owned by the district's generic service account, not a personal account. | Survives staff changes (handoff §14.2). |
+| 2026-12-21 | **Teacher sign-in:** only emails in Roster Sync's Staff tab, plus a manual allow-list in Config. | Students may share the royhart.org domain, so "any royhart.org account" would let students into teacher screens. |
+| 2026-12-21 | **Question sets:** private by default; a teacher can publish a read-only copy to the district for others to duplicate. | Handoff §14.6. |
+| 2026-12-21 | **Retention:** purge per-student response detail at the end of each school year; keep session summaries. | Handoff §14.7. Keeps trend reports, limits stored student data. |
+| 2026-12-21 | Roster source: the Roster Sync master Sheet's **Roster** tab (StudentID, names, ClassCode, Period, TeacherEmail(s), ClassID). | Already synced nightly; the ID lives in Script Properties, not this repo. |
+| 2026-12-22 | **Hybrid architecture confirmed.** | The camera is blocked inside Apps Script pages (no `camera` in Google's sandbox iframe policy). Verified in Chrome and on the classroom panel. |
+| 2026-12-22 | **Primary scanner: a dedicated iPad swept around the room**, installed as a Home Screen web app. A fixed camera (HoverCam) stays optional as a second scanner. | The HoverCam read cards very well, but a fixed view can't cover a whole class. |
+| 2026-12-22 | **iPad role: scanner + remote.** It sweeps, and can Close / Reveal / Next using its session device token. It never shows student names and needs no Google sign-in. | The teacher shouldn't have to walk back to the laptop. Shared iPads stay free of names. |
+| 2026-12-22 | **The iPad overlay shows card number + answer letter.** | Chris accepted that students next to the teacher can see answers on the iPad. The panel still shows only anonymous counts. |
+| 2026-12-22 | Next step: an iPad sweep spike before Phase 1. | Prove the older iPads keep up before Phase 1 depends on them. |

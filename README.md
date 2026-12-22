@@ -2,7 +2,7 @@
 
 **by Roy-Hart.** A card-based classroom response system for Royalton-Hartland CSD. Students hold up a printed card turned so their answer (A–D) is on top. A camera reads the room, and the teacher sees results live. Students need no device and no login.
 
-**Status: Phase 0 (feasibility spike).** See [docs/Hands-Up-Handoff.md](docs/Hands-Up-Handoff.md) for the full plan, [docs/spike-test-plan.md](docs/spike-test-plan.md) for the classroom tests, and [docs/spike-results.md](docs/spike-results.md) for findings.
+**Status: Phase 0 (feasibility spike), now testing a handheld iPad sweep scanner.** See [docs/Hands-Up-Handoff.md](docs/Hands-Up-Handoff.md) for the full plan, [docs/decisions.md](docs/decisions.md) for decisions since, [docs/spike-test-plan.md](docs/spike-test-plan.md) for the classroom tests, and [docs/spike-results.md](docs/spike-results.md) for findings.
 
 Live site: https://csgitspace.github.io/hands-up/
 
@@ -18,7 +18,9 @@ This repo is public. **Never commit student data, spreadsheet IDs or emails.** T
 
 ```
 index.html            landing page (Phase 0: links to the spike tools)
-spike/                Phase 0 tools: test cards, scanner diagnostics, API round trip
+spike/                Phase 0 tools: test cards, iPad check, iPad sweep scanner, diagnostics, API round trip
+sw.js                 service worker (network-first; lets the iPad scanner open offline)
+src/device-info.js    ES5 device/iPadOS check shared by the iPad pages
 src/scan/             camera, decoder worker, orientation math, stability rule, card payloads
 src/cards/            card artwork (SVG, printed at 100%)
 src/api.js            Apps Script client

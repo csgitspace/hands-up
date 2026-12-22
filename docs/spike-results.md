@@ -1,14 +1,31 @@
 # Hands Up: Phase 0 spike results
 
-Status: **bench results in; classroom results pending.** Fill in the classroom sections from [spike-test-plan.md](spike-test-plan.md).
+Status: **fixed-camera test done; iPad sweep test next.** See [spike-test-plan.md](spike-test-plan.md), Part A.
+
+## Direction change (2026-12-22): handheld iPad sweep
+
+Chris ran the classroom test with the HoverCam on the panel PC. It **read and tracked cards very well**, but a fixed camera's field of view **can't take in a whole class**. The primary scanner is therefore a **dedicated iPad that the teacher sweeps around the room**, installed as a Home Screen web app. The HoverCam remains an optional second scanner; sessions already accept several scanners.
+
+Sweeping also eases the range problem below: the teacher can walk the iPad to within a few feet of the back row, so even Standard cards may be enough.
+
+Built for this:
+- **iPad check** (`spike/device.html`): reports iPadOS version, real camera resolution, decode speed, and a go/no-go verdict. Written as old-style JavaScript so it loads on any iPad.
+- **iPad sweep scanner** (`spike/sweep.html`): full-screen, installable (manifest, icons, offline-capable service worker). Overlays card number and answer, shows a capture grid with sound and flash, keeps the screen awake, and records sweep trials (time to 50/90/95/100%, correctness, misses, decode speed).
+
+Bench results (synthetic, 2026-12-22):
+- **Simulated sweep** in Chrome with a fake camera panning across a room three frames wide, with slight motion blur: **30/30 captured, 100% correct, in 3.6 s**, and the run stopped itself when the last card came in.
+- **Safari engine (WebKit)**: the real decoder in a worker decoded a synthetic class at 1080p, finding **30/30 with all 30 answers correct**, at ~18–20 ms/frame on a district laptop. This used the fallback path for iPadOS before 16.4 (frames read on the page). Old iPads will be slower; the iPad check measures exactly how much.
+- **Compatibility floor:** the decoder itself (zxing-wasm 3.1.9) uses only baseline WebAssembly and runs on Safari 13+. The scanner code needs **iPadOS 15** (module workers). A compatibility build for 13.4+ is possible if the iPad check finds older iPads.
+
+**Proposed sweep exit criterion:** on the slowest dedicated iPad, 95% of a 30-student class captured in ≤ 15 s with **zero wrong answers**.
 
 ## Summary so far
 
 | # | Question | Result |
 |---|---|---|
-| 1 | Camera inside an Apps Script HTML Service page? | **Blocked.** The hybrid architecture is confirmed (details below). |
-| 2 | HoverCam on the PC module: resolution, FOV, controls | Pending (classroom) |
-| 3 | 30 cards at 10/15/20/25 ft, both sizes | Bench pass; classroom pending |
+| 1 | Camera inside an Apps Script HTML Service page? | **Blocked**, confirmed by Chris on the panel. Hybrid architecture decided. |
+| 2 | HoverCam on the PC module: resolution, FOV, controls | **Reads and tracks well; field of view too narrow for a whole class.** Numbers to paste below. |
+| 3 | 30 cards at 10/15/20/25 ft, both sizes | Superseded by the iPad sweep test |
 | 4 | Orientation → answer mapping | **Verified against the real decoder**; physical card check pending |
 | 5 | iPhone and Android on school Wi-Fi | Pending |
 | 6 | Decode load on the PC module | Pending (bench: ~22 ms per 1080p frame on a district laptop) |
@@ -98,4 +115,4 @@ CORS, the 302 redirect and the JSON responses all work from the browser, with no
 
 ## Recommendation
 
-Hybrid architecture: **decided**. Card size and default camera setup: **pending classroom trials.**
+Hybrid architecture: **decided**. Primary scanner: **handheld iPad sweep**. Card size and the iPadOS floor: **pending the iPad check and sweep trials.**

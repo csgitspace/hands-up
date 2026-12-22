@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hands Up · iPad Check</title>
+  <link rel="icon" href="../assets/roy-hart-logo.png">
+  <link rel="apple-touch-icon" href="../assets/icon-180.png">
+  <link rel="stylesheet" href="../src/ui/base.css">
+  <style>
+    main { max-width: 760px; }
+    .verdict { font-size: 1.25rem; font-weight: 800; padding: 16px 20px; border-radius: var(--radius); margin: 0 0 16px; }
+    .verdict.ok { background: var(--ok-bg); color: var(--ok); }
+    .verdict.warn { background: var(--warn-bg); color: var(--warn); }
+    .verdict.bad { background: var(--bad-bg); color: var(--bad); }
+    .verdict.wait { background: var(--tint); color: var(--purple-dark); }
+    .facts td:first-child { color: var(--grey); width: 45%; }
+    .section { margin-top: 16px; }
+    .row .btn { flex: 1 1 200px; }
+    video { width: 100%; max-height: 260px; background: #120d1b; border-radius: 12px; margin-top: 12px; display: none; }
+    textarea { width: 100%; min-height: 120px; font-family: var(--mono); font-size: 0.75rem; margin-top: 10px; }
+    ol li { margin-bottom: 4px; }
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <img src="../assets/roy-hart-logo.png" alt="Roy-Hart logo">
+    <div><div class="wordmark">Hands Up</div><div class="by">by Roy-Hart</div></div>
+    <div class="spacer"></div>
+    <span class="tag">iPad check</span>
+  </header>
+  <main>
+    <p class="eyebrow">Phase 0</p>
+    <h1>Can this iPad run the scanner?</h1>
+    <p class="lede">Open this page on each iPad you want to dedicate to Hands Up. Run both tests, then tap <strong>Copy report</strong> and paste it into a message or doc.</p>
+
+    <div class="verdict wait" id="verdict">Checking…</div>
+
+    <div class="card">
+      <table class="data facts"><tbody id="facts"></tbody></table>
+    </div>
+
+    <div class="card section">
+      <h2>Camera and decoder tests</h2>
+      <div class="row">
+        <button class="btn" id="btnCamera" type="button">1. Test camera</button>
+        <button class="btn secondary" id="btnDecode" type="button" disabled>2. Test decoding speed</button>
+      </div>
+      <p class="muted" id="testStatus" style="margin:10px 0 0">The camera test asks for the back camera at 1080p and at 4K and records what it actually gets. For the decoding test, point the iPad at a few test cards.</p>
+      <video id="video" playsinline muted autoplay></video>
+    </div>
+
+    <div class="card section">
+      <h2>Report</h2>
+      <div class="row"><button class="btn" id="btnCopy" type="button">Copy report</button></div>
+      <textarea id="report" readonly></textarea>
+    </div>
+
+    <div class="card section">
+      <h2>Install the scanner on this iPad</h2>
+      <ol>
+        <li>Open <a href="sweep.html">the iPad sweep scanner</a> in <strong>Safari</strong>.</li>
+        <li>Tap the <strong>Share</strong> button, then <strong>Add to Home Screen</strong>.</li>
+        <li>Open <strong>Hands Up</strong> from the Home Screen. It runs full screen, like an app.</li>
+      </ol>
+    </div>
+  </main>
+
+  <script src="../src/device-info.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      var $ = function (id) { return document.getElementById(id); };
+      var D = window.HandsUpDevice;
+      var info = D.collect();
+      var results = { moduleWorkers: null, camera: [], decode: null };
+      var stream = null;
+
+      function yes(v) { return v ? 'yes' : 'no'; }
+      function esc(s) { return String(s).replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }); }
+
+      function render() {
+        var os = info.osVersionFromUA ? String(info.osVersionFromUA) : (info.osAtLeast ? info.osAtLeast + ' or newer (estimated)' : 'unknown');
+        var rows = [
+          ['Device', info.device],
+          ['iPadOS / iOS version', info.device === 'iPad' || info.device === 'iPhone' ? os : 'n/a'],
+          ['Opened from Home Screen', yes(info.homeScreenApp)],
+          ['Screen', info.screen],
+          ['Camera access', yes(info.features.camera)],
+          ['WebAssembly', yes(info.features.webAssembly)],
+          ['Module workers (needed)', results.moduleWorkers === null ? 'testing…' : yes(results.moduleWorkers)],
+          ['Background frame reading', yes(info.features.offscreenCanvas)],
+          ['Keep screen awake', yes(info.features.wakeLock)],
+        ];
+        for (var i = 0; i < results.camera.length; i++) {
+          var c = results.camera[i];
+          rows.push(['Camera at ' + c.asked, c.error ? 'error: ' + c.error : c.width + '×' + c.height + (c.frameRate ? ' @ ' + Math.round(c.frameRate) + ' fps' : '')]);
+        }
+        if (results.decode) {
+          rows.push(['Decode time per frame', results.decode.error ? 'error: ' + results.decode.error : results.decode.avgMs + ' ms (' + results.decode.width + '×' + results.decode.height + ', ' + results.decode.frames + ' frames)']);
+          if (!results.decode.error) rows.push(['Cards seen during decode test', String(results.decode.cards)]);
+        }
+        var html = '';
+        for (var j = 0; j < rows.length; j++) html += '<tr><td>' + esc(rows[j][0]) + '</td><td><strong>' + esc(rows[j][1]) + '</strong></td></tr>';
+        $('facts').innerHTML = html;
+        if (results.moduleWorkers !== null) {
+          var v = D.verdict(info, results.moduleWorkers);
+          $('verdict').className = 'verdict ' + v.level;
+          $('verdict').textContent = v.text;
+        }
+        $('report').value = JSON.stringify({ checkedAt: new Date().toISOString(), info: info, results: results }, null, 2);
+      }
+
+      function stopStream() {
+        if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
+        stream = null;
+      }
+
+      function openAt(asked, w, h) {
+        stopStream();
+        return navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: w }, height: { ideal: h } }, audio: false })
+          .then(function (s) {
+            stream = s;
+            var t = s.getVideoTracks()[0];
+            var st = t.getSettings ? t.getSettings() : {};
+            results.camera.push({ asked: asked, label: t.label, width: st.width, height: st.height, frameRate: st.frameRate });
+          }, function (err) {
+            results.camera.push({ asked: asked, error: err.name + (err.message ? ': ' + err.message : '') });
+          });
+      }
+
+      $('btnCamera').onclick = function () {
+        if (!info.features.camera) return;
+        results.camera = [];
+        $('testStatus').textContent = 'Testing the camera…';
+        openAt('1080p', 1920, 1080)
+          .then(function () { return openAt('4K', 3840, 2160); })
+          .then(function () { return openAt('1080p', 1920, 1080); }) // leave it on 1080p for the decode test
+          .then(function () {
+            results.camera.pop();
+            if (stream) {
+              $('video').srcObject = stream;
+              $('video').style.display = 'block';
+              $('btnDecode').disabled = !results.moduleWorkers;
+            }
+            $('testStatus').textContent = stream ? 'Camera works. Now point it at a few test cards and run test 2.' : 'The camera could not be opened.';
+            render();
+          });
+      };
+
+      // Loads the real scanner engine with a dynamic import. Wrapped in Function so a browser too old
+      // to parse import() still runs the rest of this page.
+      $('btnDecode').onclick = function () {
+        var video = $('video');
+        $('btnDecode').disabled = true;
+        $('testStatus').textContent = 'Loading the decoder and decoding 20 frames…';
+        var load = new Function('u', 'return import(u)');
+        load(new URL('../src/scan/engine.js', location.href).href).then(function (mod) {
+          var engine = new mod.ScanEngine({ onError: function () {} });
+          engine.options.tileMode = 'off';
+          var frames = 0, total = 0, cards = {};
+          function step() {
+            return engine.decodeSource(video).then(function (r) {
+              frames++;
+              total += r.totalMs + r.captureMs;
+              r.results.forEach(function (x) { cards[x.text] = true; });
+              if (frames < 20) return step();
+              results.decode = { frames: frames, avgMs: Math.round(total / frames), width: r.width, height: r.height, cards: Object.keys(cards).length };
+            });
+          }
+          return engine.ready.then(step);
+        }).catch(function (err) {
+          results.decode = { error: String((err && err.message) || err) };
+        }).then(function () {
+          $('btnDecode').disabled = false;
+          $('testStatus').textContent = results.decode && !results.decode.error ? 'Done. Copy the report below.' : 'The decoder test failed (see the table).';
+          render();
+        });
+      };
+
+      $('btnCopy').onclick = function () {
+        var text = $('report').value;
+        var done = function (msg) { $('btnCopy').textContent = msg; setTimeout(function () { $('btnCopy').textContent = 'Copy report'; }, 1500); };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function () { done('Copied'); }, function () { $('report').select(); done('Select and copy'); });
+        } else {
+          $('report').select();
+          done('Select and copy');
+        }
+      };
+
+      render();
+      D.testModuleWorker(function (ok) {
+        results.moduleWorkers = ok;
+        render();
+      });
+    })();
+  </script>
+</body>
+</html>

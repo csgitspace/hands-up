@@ -26,9 +26,11 @@
 
     <div class="grid">
       <a class="card" href="spike/cards.html"><div class="step">1</div><h2>Print test cards</h2><p>Standard, Large and Tabloid sizes, with a choice of error correction and quiet zone.</p></a>
-      <a class="card" href="spike/scan.html"><div class="step">2</div><h2>Scanner diagnostics</h2><p>Live camera, detected cards and answers, resolution, decode speed, and recorded distance trials.</p></a>
-      <a class="card" href="spike/roundtrip.html"><div class="step">3</div><h2>API round trip</h2><p>Checks that this site can reach the Apps Script API and measures latency.</p></a>
-      <a class="card" id="pathA" href="#"><div class="step">4</div><h2>Camera in Apps Script</h2><p>Does the camera work inside an Apps Script page? This decides between the all-Apps-Script build and the hybrid.</p></a>
+      <a class="card" href="spike/device.html"><div class="step">2</div><h2>iPad check</h2><p>Open on each dedicated iPad: iPadOS version, camera resolution, decode speed, and whether it can run the scanner.</p></a>
+      <a class="card" href="spike/sweep.html"><div class="step">3</div><h2>iPad sweep scanner</h2><p>Full-screen scanner for sweeping the room. Add it to the Home Screen, then time how fast it captures the whole class.</p></a>
+      <a class="card" href="spike/scan.html"><div class="step">4</div><h2>Scanner diagnostics</h2><p>Detailed view for a fixed camera like the HoverCam: resolution, decode speed, per-card table, distance trials.</p></a>
+      <a class="card" href="spike/roundtrip.html"><div class="step">5</div><h2>API round trip</h2><p>Checks that this site can reach the Apps Script API and measures latency.</p></a>
+      <a class="card" id="pathA" href="#"><div class="step">6</div><h2>Camera in Apps Script</h2><p>Done: the camera is blocked inside Apps Script, so Hands Up uses the hybrid build.</p></a>
     </div>
 
     <div class="callout" style="margin-top:24px">The test checklist and the results template are in the repo under <a href="https://github.com/csgitspace/hands-up/tree/main/docs">docs/</a>.</div>

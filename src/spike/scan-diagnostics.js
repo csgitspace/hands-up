@@ -5,6 +5,8 @@ import { RESOLUTIONS, CONTROL_NAMES, listCameras, defaultCamera, openCamera, des
 import { analyzeQuad, answerFor, modulesForVersion, ANSWER_BY_ROTATION, ANSWER_BY_ROTATION_SWAPPED } from '../scan/orientation.js';
 import { StabilityTracker } from '../scan/stability.js';
 import { parseCardPayload } from '../scan/payload.js';
+import { expectedAnswerFn } from '../scan/trial-stats.js';
+import { frameToCanvas, drawCard, COLORS } from '../scan/overlay.js';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'handsup.spike.settings';
@@ -314,43 +316,19 @@ function drawOverlay(frame) {
   octx.clearRect(0, 0, w, h);
   if (!frame || !frame.width) return;
   // The stage has the frame's aspect ratio, but be safe if it doesn't (object-fit: contain).
-  const scale = Math.min(w / frame.width, h / frame.height);
-  const ox = (w - frame.width * scale) / 2;
-  const oy = (h - frame.height * scale) / 2;
   const mirror = $('chkMirror').checked && !video.classList.contains('hidden');
-  const map = (p) => ({ x: ox + (mirror ? frame.width - p.x : p.x) * scale, y: oy + p.y * scale });
+  const { map, scale } = frameToCanvas(frame.width, frame.height, w, h, { fit: 'contain', mirror });
 
   for (const d of frame.dets) {
     const s = tracker.get(d.card);
     const accepted = s && s.accepted;
-    const color = d.answer == null ? '#ff5a4f' : accepted === d.answer ? '#3ddc84' : '#ffc542';
-    const p = [d.r.position.topLeft, d.r.position.topRight, d.r.position.bottomRight, d.r.position.bottomLeft].map(map);
-    octx.lineWidth = Math.max(2, 3 * dpr);
-    octx.strokeStyle = color;
-    octx.beginPath();
-    p.forEach((pt, i) => (i ? octx.lineTo(pt.x, pt.y) : octx.moveTo(pt.x, pt.y)));
-    octx.closePath();
-    octx.stroke();
-    // Dot on the symbol's top-left corner shows which way the decoder thinks is up.
-    octx.fillStyle = color;
-    octx.beginPath();
-    octx.arc(p[0].x, p[0].y, Math.max(3, 4 * dpr), 0, Math.PI * 2);
-    octx.fill();
-
-    const c = map(d.a.center);
-    const label = `#${d.card} ${d.answer ?? '?'}`;
-    const size = Math.max(14 * dpr, Math.min(40 * dpr, d.a.side * scale * 0.28));
-    octx.font = `800 ${size}px system-ui, sans-serif`;
-    const tw = octx.measureText(label).width;
-    const pad = size * 0.3;
-    octx.fillStyle = 'rgba(18, 13, 27, 0.78)';
-    octx.beginPath();
-    octx.roundRect(c.x - tw / 2 - pad, c.y - size / 2 - pad, tw + pad * 2, size + pad * 2, size * 0.4);
-    octx.fill();
-    octx.fillStyle = color;
-    octx.textAlign = 'center';
-    octx.textBaseline = 'middle';
-    octx.fillText(label, c.x, c.y);
+    const color = d.answer == null ? COLORS.bad : accepted === d.answer ? COLORS.ok : COLORS.pending;
+    const p = d.r.position;
+    drawCard(octx, [p.topLeft, p.topRight, p.bottomRight, p.bottomLeft].map(map), map(d.a.center), `#${d.card} ${d.answer ?? '?'}`, {
+      color,
+      lineWidth: Math.max(2, 3 * dpr),
+      fontSize: Math.max(14 * dpr, Math.min(40 * dpr, d.a.side * scale * 0.28)),
+    });
   }
 }
 
@@ -415,12 +393,6 @@ function resetCards() {
 }
 
 // ---------- trials ----------
-function expectedAnswerFn(mode) {
-  if (mode === 'pattern') return (n) => 'ABCD'[(n - 1) % 4];
-  if (/^[ABCD]$/.test(mode)) return () => mode;
-  return null;
-}
-
 function startTrial() {
   if (trial) return endTrial();
   const [ec, qz] = $('selEc').value.split('/').map((s) => s.trim());
@@ -604,7 +576,7 @@ renderTrials();
 engine.ready.then((caps) => {
   $('engineNote').textContent = `Decoder: zxing-wasm ${ZXING_VERSION} in a Web Worker${caps.offscreen ? '' : ' (no OffscreenCanvas: frames are read on the page)'}. BarcodeDetector: ${caps.native ? 'available' : 'not available in this browser'}.`;
   renderAlerts();
-});
+}, () => { /* onError already reported it */ });
 
 $('btnCamera').addEventListener('click', () => (stream ? stopCamera() : startCamera()));
 $('selCamera').addEventListener('change', () => { if (stream) startCamera(); });

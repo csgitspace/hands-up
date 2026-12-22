@@ -28,17 +28,30 @@ export class ScanEngine {
     this.capabilities = { offscreen: false, native: false };
     this._pending = new Map();
     this._nextId = 1;
+    this.ready = new Promise((resolve, reject) => { this._resolveReady = resolve; this._rejectReady = reject; });
+    this._isReady = false;
     this.worker = new Worker(new URL('./decoder-worker.js', import.meta.url), { type: 'module' });
     this.worker.onmessage = (e) => this._onMessage(e.data);
-    this.worker.onerror = (e) => this.onError(new Error(e.message || 'decoder worker failed to load'));
-    this.ready = new Promise((resolve) => { this._resolveReady = resolve; });
+    this.worker.onerror = (e) => {
+      // Before iPadOS 15, Safari ignores {type: 'module'} and the worker dies on its first `import`.
+      const err = new Error(this._isReady ? (e.message || 'The decoder stopped.') : 'The decoder could not start. This browser may be too old (iPads need iPadOS 15 or newer).');
+      if (!this._isReady) this._rejectReady(err);
+      this.onError(err);
+    };
     this.worker.postMessage({ type: 'init' });
   }
 
   _onMessage(msg) {
     if (msg.type === 'ready') {
+      this._isReady = true;
       this.capabilities = { offscreen: msg.offscreen, native: msg.native };
       this._resolveReady(this.capabilities);
+      return;
+    }
+    if (msg.type === 'init-error') {
+      const err = new Error('The decoder could not load: ' + msg.message);
+      this._rejectReady(err);
+      this.onError(err);
       return;
     }
     const p = this._pending.get(msg.id);
@@ -82,6 +95,7 @@ export class ScanEngine {
     // A generation number, so a stop() + start() while a decode is in flight cannot leave two loops running.
     const gen = ++this._gen;
     this.running = true;
+    try { await this.ready; } catch { this.running = false; return; } // already reported via onError
     let failures = 0;
     while (gen === this._gen) {
       if (video.readyState < 2 || !video.videoWidth) {

@@ -156,6 +156,7 @@ self.onmessage = async (e) => {
     }
     self.postMessage({ type: 'result', id: msg.id, width, height, ...out, totalMs: performance.now() - t0 });
   } catch (err) {
-    self.postMessage({ type: 'error', id: msg.id, message: String((err && err.message) || err) });
+    const message = String((err && err.message) || err);
+    self.postMessage(msg.type === 'init' ? { type: 'init-error', message } : { type: 'error', id: msg.id, message });
   }
 };
