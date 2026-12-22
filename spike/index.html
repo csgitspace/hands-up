@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hands Up · Phase 0 Tools</title>
+  <link rel="icon" href="../assets/roy-hart-logo.png">
+  <link rel="stylesheet" href="../src/ui/base.css">
+  <style>
+    .card h2 { margin-bottom: 6px; }
+    .card p { margin: 0; color: var(--grey); font-size: 0.92rem; }
+    .step { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--purple); color: #fff; font-weight: 800; font-size: 0.85rem; margin-bottom: 10px; }
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <img src="../assets/roy-hart-logo.png" alt="Roy-Hart logo">
+    <div><div class="wordmark">Hands Up</div><div class="by">by Roy-Hart</div></div>
+    <div class="spacer"></div>
+    <span class="tag">Phase 0</span>
+  </header>
+  <main>
+    <p class="eyebrow">Feasibility spike</p>
+    <h1>Hands Up</h1>
+    <p class="lede">A classroom response system built by Roy-Hart for Roy-Hart. Students hold up a printed card turned so their answer is on top, and a camera reads the room. These tools test whether the cameras and cards can do that reliably before the app itself is built.</p>
+
+    <div class="grid">
+      <a class="card" href="cards.html"><div class="step">1</div><h2>Print test cards</h2><p>Standard, Large and Tabloid sizes, with a choice of error correction and quiet zone.</p></a>
+      <a class="card" href="device.html"><div class="step">2</div><h2>iPad check</h2><p>Open on each dedicated iPad: iPadOS version, camera resolution, decode speed, and whether it can run the scanner.</p></a>
+      <a class="card" href="sweep.html"><div class="step">3</div><h2>iPad sweep scanner</h2><p>Full-screen scanner for sweeping the room. Add it to the Home Screen, then time how fast it captures the whole class.</p></a>
+      <a class="card" href="scan.html"><div class="step">4</div><h2>Scanner diagnostics</h2><p>Detailed view for a fixed camera like the HoverCam: resolution, decode speed, per-card table, distance trials.</p></a>
+      <a class="card" href="roundtrip.html"><div class="step">5</div><h2>API round trip</h2><p>Checks that this site can reach the Apps Script API and measures latency.</p></a>
+      <a class="card" id="pathA" href="#"><div class="step">6</div><h2>Camera in Apps Script</h2><p>Done: the camera is blocked inside Apps Script, so Hands Up uses the hybrid build.</p></a>
+    </div>
+
+    <div class="callout" style="margin-top:24px">The test checklist and the results template are in the repo under <a href="https://github.com/csgitspace/hands-up/tree/main/docs">docs/</a>.</div>
+  </main>
+  <script type="module">
+    import { API_URL } from '../src/config.js';
+    const a = document.getElementById('pathA');
+    if (API_URL) a.href = `${API_URL}?page=camera`;
+    else a.querySelector('p').textContent += ' (Not deployed yet.)';
+  </script>
+</body>
+</html>

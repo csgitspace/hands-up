@@ -1,0 +1,15 @@
+{
+  "name": "Hands Up Scanner",
+  "short_name": "Hands Up",
+  "description": "Hands Up by Roy-Hart: classroom scanner",
+  "start_url": "./scan.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#120D1B",
+  "theme_color": "#4A2F78",
+  "icons": [
+    { "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

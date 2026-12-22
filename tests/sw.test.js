@@ -14,7 +14,7 @@ test('every precached path exists', () => {
   for (const p of list) assert.ok(fs.existsSync(new URL(p, root)), `missing: ${p}`);
 });
 
-test('every module the sweep scanner imports is precached', () => {
+test('every module the scanner pages import is precached', () => {
   const src = fs.readFileSync(new URL('sw.js', root), 'utf8');
   const seen = new Set();
   const walk = (rel) => {
@@ -28,5 +28,6 @@ test('every module the sweep scanner imports is precached', () => {
     }
   };
   walk('src/spike/sweep.js');
+  walk('src/live/scan.js');
   for (const p of seen) assert.ok(src.includes(`'${p}'`), `not precached: ${p}`);
 });

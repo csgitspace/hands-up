@@ -14,3 +14,8 @@ Decisions made after the [handoff](Hands-Up-Handoff.md). Where they conflict, th
 | 2026-12-22 | **iPad role: scanner + remote.** It sweeps, and can Close / Reveal / Next using its session device token. It never shows student names and needs no Google sign-in. | The teacher shouldn't have to walk back to the laptop. Shared iPads stay free of names. |
 | 2026-12-22 | **The iPad overlay shows card number + answer letter.** | Chris accepted that students next to the teacher can see answers on the iPad. The panel still shows only anonymous counts. |
 | 2026-12-22 | Next step: an iPad sweep spike before Phase 1. | Prove the older iPads keep up before Phase 1 depends on them. |
+| 2026-12-22 | The oldest dedicated iPad ran the sweep scanner well. **No iPadOS compatibility build is needed.** | Chris's test, after an iPhone test also went well. |
+| 2026-12-22 | **Large cards (1 per Letter sheet) are the default.** Standard is untested and stays an option. | Large worked in Chris's sweep test. |
+| 2026-12-22 | Class creation from the Roster Sync sheet moves into Phase 1 (from Phase 2). | Testing with a real class shouldn't mean typing 30 names. |
+| 2026-12-22 | A letter the question doesn't offer (C or D on a True/False question) is **ignored**, so the student shows as "not yet answered". | A card held the wrong way should be visible to the teacher, not quietly counted. |
+| 2026-12-22 | Teachers get a 6-hour Hands Up token after one Google sign-in check. Scanners check in every 10 s. The panel polls every 3 s between questions (2 s while one is open). | A class period never outlives sign-in; the teacher sees the iPad connect; the panel keeps up when the question changes. |

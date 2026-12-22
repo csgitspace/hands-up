@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Hands Up">
+  <meta name="theme-color" content="#4A2F78">
+  <title>Hands Up · Scanner</title>
+  <link rel="manifest" href="app.webmanifest">
+  <link rel="icon" href="assets/roy-hart-logo.png">
+  <link rel="apple-touch-icon" href="assets/icon-180.png">
+  <link rel="stylesheet" href="src/ui/base.css">
+  <style>
+    html, body { height: 100%; }
+    body { margin: 0; background: #120d1b; color: #fff; overflow: hidden; overscroll-behavior: none; -webkit-user-select: none; user-select: none;
+      -webkit-touch-callout: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+    #video, #overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; }
+    #video { object-fit: cover; }
+    #flash { position: fixed; top: 0; left: 0; right: 0; bottom: 0; pointer-events: none; z-index: 1; box-shadow: inset 0 0 0 0 rgba(61, 220, 132, 0); transition: box-shadow 0.3s; }
+    #flash.on { box-shadow: inset 0 0 0 10px rgba(61, 220, 132, 0.9); transition: none; }
+
+    .hud { position: fixed; left: 0; right: 0; z-index: 2; padding-left: max(14px, env(safe-area-inset-left)); padding-right: max(14px, env(safe-area-inset-right)); }
+    .hud.top { top: 0; padding-top: max(10px, env(safe-area-inset-top)); padding-bottom: 16px; display: flex; align-items: center; gap: 14px;
+      background: linear-gradient(rgba(18, 13, 27, 0.9), rgba(18, 13, 27, 0)); }
+    .q { flex: 1; min-width: 0; }
+    .q .label { font-size: 0.8rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #cfc6de; display: flex; gap: 8px; align-items: center; }
+    .q .text { font-size: 1.05rem; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .pill { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 0.75rem; font-weight: 800; letter-spacing: 0.04em; background: rgba(255, 255, 255, 0.15); color: #fff; }
+    .pill.open { background: #1f9d55; }
+    .pill.closed { background: #b07d00; }
+    .pill.revealed { background: #63419a; }
+    .pill.offline { background: #b3261e; }
+    .progress { font-size: 2.4rem; font-weight: 850; line-height: 1; font-variant-numeric: tabular-nums; }
+    .progress small { font-size: 1.1rem; color: #cfc6de; font-weight: 700; }
+    .remote { display: flex; gap: 8px; }
+    .remote .btn { min-height: 52px; font-size: 1.05rem; }
+    .btn.step { background: #1f9d55; min-width: 170px; }
+    .btn.step:disabled { background: #555; }
+    .btn.ghost { background: rgba(255, 255, 255, 0.14); color: #fff; }
+
+    .hud.bottom { bottom: 0; padding-top: 12px; padding-bottom: max(10px, env(safe-area-inset-bottom)); background: rgba(18, 13, 27, 0.82); }
+    .chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 6px; }
+    .chip-n { height: 44px; border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: rgba(255, 255, 255, 0.1); color: #a99fbb; font-weight: 800; font-size: 1rem; line-height: 1.05; }
+    .chip-n small { font-size: 0.78rem; font-weight: 800; }
+    .chip-n.got { background: #63419a; color: #fff; }
+    .chip-n.pop { animation: pop 0.45s ease-out; }
+    @keyframes pop { 0% { transform: scale(1.35); background: #3ddc84; } 100% { transform: scale(1); } }
+    .status { display: flex; gap: 16px; flex-wrap: wrap; font-size: 0.82rem; color: #cfc6de; margin-top: 8px; }
+
+    .screen { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 5; background: var(--bg); color: var(--ink); overflow-y: auto;
+      -webkit-user-select: text; user-select: text; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; }
+    .screen img { width: 88px; height: 88px; }
+    .screen h1 { font-size: 2rem; margin: 6px 0 4px; }
+    .code-in { font-size: 2.6rem; font-weight: 800; letter-spacing: 0.35em; text-align: center; text-transform: uppercase; width: 280px; max-width: 90vw; padding: 10px 0 10px 0.35em; border: 2px solid var(--lavender); border-radius: 16px; }
+    .screen .btn { min-height: 56px; font-size: 1.1rem; padding: 0 30px; margin: 10px 6px 0; }
+    .error { color: var(--bad); font-weight: 700; max-width: 520px; min-height: 1.5em; }
+    .hint { color: var(--grey); max-width: 520px; font-size: 0.95rem; }
+    .joinmode { position: fixed; left: 50%; top: max(16px, env(safe-area-inset-top)); transform: translateX(-50%); z-index: 3; background: rgba(255, 255, 255, 0.95); color: var(--ink);
+      border-radius: 16px; padding: 12px 18px; text-align: center; font-weight: 650; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35); }
+  </style>
+</head>
+<body>
+  <video id="video" playsinline muted autoplay></video>
+  <canvas id="overlay"></canvas>
+  <div id="flash"></div>
+
+  <div class="joinmode hidden" id="joinMode">Point the camera at the QR code on the teacher's screen<br>
+    <button class="btn small secondary" id="btnTypeCode" type="button" style="margin-top:8px">Type the code instead</button></div>
+
+  <header class="hud top hidden" id="hudTop">
+    <div class="q">
+      <div class="label"><span id="qLabel">Waiting</span><span class="pill" id="statusPill">Lobby</span></div>
+      <div class="text" id="qText"></div>
+    </div>
+    <div class="progress" aria-live="polite"><span id="answered">0</span><small> / <span id="total">0</span></small></div>
+    <div class="remote">
+      <button class="btn ghost hidden" id="btnReveal" type="button">Reveal now</button>
+      <button class="btn step" id="btnStep" type="button">Start</button>
+    </div>
+  </header>
+
+  <div class="hud bottom hidden" id="hudBottom">
+    <div class="chips" id="chips"></div>
+    <div class="status" id="status"></div>
+  </div>
+
+  <section class="screen" id="joinScreen">
+    <img src="assets/roy-hart-logo.png" alt="Roy-Hart logo">
+    <h1>Hands Up scanner</h1>
+    <p class="hint">Enter the 4-letter code shown on the teacher's screen.</p>
+    <input class="code-in" id="inCode" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" aria-label="Join code">
+    <div><button class="btn" id="btnJoin" type="button">Join</button><button class="btn secondary" id="btnScanCode" type="button">Scan the code</button></div>
+    <p class="error" id="joinError"></p>
+    <p class="hint">Tip: add this page to the Home Screen (Share → Add to Home Screen) so it opens full screen.</p>
+  </section>
+
+  <script type="module" src="src/live/scan.js"></script>
+</body>
+</html>

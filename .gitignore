@@ -6,3 +6,6 @@ node_modules/
 .DS_Store
 Thumbs.db
 *.log
+
+# Script Properties for the real deployment (sheet IDs, admin emails)
+apps-script/local-setup.gs

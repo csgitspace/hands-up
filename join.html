@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hands Up · Join</title>
+  <link rel="icon" href="assets/roy-hart-logo.png">
+  <link rel="apple-touch-icon" href="assets/icon-180.png">
+  <link rel="stylesheet" href="src/ui/base.css">
+  <style>
+    main { max-width: 560px; text-align: center; padding-top: 48px; }
+    input { font-size: 2.6rem; font-weight: 800; letter-spacing: 0.35em; text-align: center; width: 280px; max-width: 90vw; text-transform: uppercase;
+      border: 2px solid var(--lavender); border-radius: 16px; padding: 10px 0 10px 0.35em; margin: 8px 0 18px; }
+    .choices { display: grid; gap: 12px; }
+    .choices .btn { min-height: 64px; font-size: 1.1rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <img src="assets/roy-hart-logo.png" alt="Roy-Hart logo" width="84" height="84">
+    <h1>Join a Hands Up session</h1>
+    <p class="muted">Enter the 4-letter code from the teacher's screen.</p>
+    <input id="inCode" maxlength="4" autocomplete="off" spellcheck="false" aria-label="Join code">
+    <div class="choices">
+      <button class="btn" data-role="scan" type="button">This device is the scanner</button>
+      <button class="btn secondary" data-role="present" type="button">This screen is the classroom display</button>
+    </div>
+    <p class="callout bad hidden" id="err"></p>
+  </main>
+  <script type="module">
+    import { call } from './src/api.js';
+    const params = new URLSearchParams(location.search);
+    const code = document.getElementById('inCode');
+    code.value = (params.get('c') || '').toUpperCase();
+    code.addEventListener('input', () => { code.value = code.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4); });
+
+    async function join(role) {
+      const err = document.getElementById('err');
+      err.classList.add('hidden');
+      try {
+        if (role === 'scan') {
+          // The scanner page joins and remembers the session itself.
+          location.href = `scan.html?c=${encodeURIComponent(code.value)}`;
+          return;
+        }
+        const r = await call('join', { code: code.value, role: 'present' });
+        location.href = `present.html#s=${encodeURIComponent(r.sessionId)}&t=${encodeURIComponent(r.deviceToken)}`;
+      } catch (e) {
+        err.textContent = e.message;
+        err.classList.remove('hidden');
+      }
+    }
+    document.querySelectorAll('[data-role]').forEach((b) => b.addEventListener('click', () => join(b.dataset.role)));
+    // A QR link (join.html?c=CODE) opens the scanner straight away; ?r=present opens the display.
+    if (code.value.length === 4) join(params.get('r') === 'present' ? 'present' : 'scan');
+  </script>
+</body>
+</html>

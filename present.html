@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hands Up · Panel</title>
+  <link rel="icon" href="assets/roy-hart-logo.png">
+  <link rel="stylesheet" href="src/ui/base.css">
+  <style>
+    html, body { height: 100%; }
+    body { margin: 0; overflow: hidden; background: #1b1427; cursor: default; }
+    body.idle-cursor { cursor: none; }
+    /* Fixed 1600x900 design canvas, scaled to fit any panel: no scrollbars, no small UI. */
+    #stage { position: absolute; left: 50%; top: 50%; width: 1600px; height: 900px; transform-origin: center; background: #fff; color: var(--ink);
+      display: flex; flex-direction: column; overflow: hidden; }
+    .bar-top { height: 92px; background: var(--purple); color: #fff; display: flex; align-items: center; gap: 22px; padding: 0 48px; flex: none; }
+    .bar-top img { width: 58px; height: 58px; background: #fff; border-radius: 14px; padding: 3px; }
+    .bar-top .brand { font-size: 34px; font-weight: 850; }
+    .bar-top .meta { margin-left: auto; font-size: 30px; font-weight: 700; color: #e6dcf5; }
+    .body { flex: 1; padding: 40px 64px 30px; display: flex; flex-direction: column; min-height: 0; }
+    .qnum { font-size: 30px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--purple); display: flex; align-items: center; gap: 18px; }
+    .tag { font-size: 24px; padding: 4px 16px; border-radius: 999px; background: var(--tint); color: var(--purple-dark); letter-spacing: 0.04em; }
+    .tag.locked { background: #fff3d6; color: #8a5a00; }
+    .qtext { font-weight: 800; line-height: 1.15; margin: 14px 0 26px; color: var(--ink); }
+    .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 36px; }
+    .choice { display: flex; align-items: center; gap: 22px; font-size: 40px; font-weight: 650; line-height: 1.15; }
+    .letter { width: 76px; height: 76px; border-radius: 50%; background: var(--purple); color: #fff; display: grid; place-items: center; font-size: 44px; font-weight: 850; flex: none; }
+    .count { margin-top: auto; display: flex; align-items: center; gap: 28px; }
+    .count .num { font-size: 96px; font-weight: 900; color: var(--purple-dark); font-variant-numeric: tabular-nums; line-height: 1; }
+    .count .of { font-size: 44px; font-weight: 700; color: var(--grey); }
+    .meter { flex: 1; height: 28px; border-radius: 14px; background: var(--tint); overflow: hidden; }
+    .meter > div { height: 100%; background: var(--purple); border-radius: 14px; transition: width 0.6s ease; }
+
+    .bars { display: flex; flex-direction: column; gap: 22px; margin-top: 6px; }
+    .bar-row { display: grid; grid-template-columns: 90px 1fr 190px; align-items: center; gap: 24px; }
+    .bar-row .letter { width: 84px; height: 84px; font-size: 48px; }
+    .bar-row .track { position: relative; height: 84px; border-radius: 18px; background: var(--tint); overflow: hidden; }
+    .bar-row .fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--lavender); border-radius: 18px; transition: width 0.9s cubic-bezier(0.2, 0.8, 0.2, 1); }
+    .bar-row .label { position: absolute; left: 26px; top: 50%; transform: translateY(-50%); font-size: 36px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: calc(100% - 52px); }
+    .bar-row .stat { font-size: 44px; font-weight: 850; text-align: right; font-variant-numeric: tabular-nums; }
+    .bar-row .stat small { display: block; font-size: 26px; color: var(--grey); font-weight: 700; }
+    .bar-row.correct .letter { background: #1f7a4d; }
+    .bar-row.correct .fill { background: #3cb371; }
+    .bar-row.correct .label::after { content: '  ✓'; color: #1f7a4d; }
+    .bar-row.dim { opacity: 0.55; }
+
+    .center { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 18px; }
+    .center h1 { font-size: 84px; color: var(--purple-dark); margin: 0; }
+    .center p { font-size: 40px; color: var(--grey); margin: 0; font-weight: 600; }
+    .joinbox { display: flex; align-items: center; gap: 56px; margin-top: 18px; }
+    .joincode { font-size: 170px; font-weight: 900; letter-spacing: 0.12em; color: var(--purple); line-height: 1; }
+    .joinqr { width: 260px; height: 260px; }
+    .joinhint { font-size: 30px !important; }
+
+    .conn { position: absolute; right: 24px; bottom: 18px; font-size: 22px; color: #b3261e; font-weight: 700; }
+    #joinForm { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; background: var(--bg); color: var(--ink); z-index: 2; text-align: center; padding: 24px; }
+    #joinForm input { font-size: 3rem; font-weight: 800; letter-spacing: 0.35em; text-align: center; width: 320px; text-transform: uppercase; border: 2px solid var(--lavender); border-radius: 16px; padding: 10px 0 10px 0.35em; }
+    #joinForm .btn { min-height: 56px; font-size: 1.2rem; padding: 0 34px; }
+  </style>
+</head>
+<body>
+  <div id="stage" aria-live="polite"></div>
+  <form id="joinForm" class="hidden">
+    <img src="assets/roy-hart-logo.png" alt="Roy-Hart logo" width="90" height="90">
+    <h1 style="margin:0;color:var(--purple-dark)">Hands Up classroom display</h1>
+    <p class="muted" style="margin:0">Enter the 4-letter code from the teacher's screen.</p>
+    <input id="inCode" maxlength="4" autocomplete="off" spellcheck="false" aria-label="Join code">
+    <button class="btn" type="submit">Show this class</button>
+    <p class="callout bad hidden" id="joinError"></p>
+  </form>
+  <script type="module" src="src/live/present.js"></script>
+</body>
+</html>

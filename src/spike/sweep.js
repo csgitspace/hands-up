@@ -8,6 +8,7 @@ import { StabilityTracker } from '../scan/stability.js';
 import { parseCardPayload } from '../scan/payload.js';
 import { expectedAnswerFn, sweepSummary } from '../scan/trial-stats.js';
 import { frameToCanvas, drawCard, COLORS } from '../scan/overlay.js';
+import { unlockAudio, beep, flash, keepAwake, cameraErrorMessage } from '../scan/feedback.js';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'handsup.sweep.settings';
@@ -45,8 +46,6 @@ let timerId = 0;
 let lastFrame = null;
 let frameLog = [];
 let results = store.get(RESULTS_KEY, []);
-let audio = null;
-let wakeLock = null;
 
 const engine = new ScanEngine({ onResult: handleResult, onError: (err) => setStatusError(err.message) });
 engine.maxFps = 15;
@@ -76,15 +75,6 @@ function applySettings() {
 }
 
 // ---------- camera ----------
-function cameraErrorMessage(err) {
-  switch (err && err.name) {
-    case 'NotAllowedError': return 'Camera access was blocked. On the iPad, open Settings → Safari → Camera and choose Allow (or Ask), then try again.';
-    case 'NotFoundError': return 'No camera was found.';
-    case 'NotReadableError': return 'The camera is busy in another app. Close it and try again.';
-    default: return 'Could not start the camera: ' + ((err && (err.message || err.name)) || err);
-  }
-}
-
 async function startCamera() {
   $('startError').textContent = '';
   unlockAudio();
@@ -140,42 +130,7 @@ async function populateCameras(currentId) {
   if (currentId) sel.value = currentId;
 }
 
-async function keepAwake() {
-  try {
-    if (navigator.wakeLock && document.visibilityState === 'visible') wakeLock = await navigator.wakeLock.request('screen');
-  } catch { /* not supported or refused: the iPad may dim */ }
-}
-
 // ---------- feedback ----------
-function unlockAudio() {
-  try {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!audio && AC) audio = new AC();
-    if (audio && audio.state === 'suspended') audio.resume();
-  } catch { /* no sound */ }
-}
-
-function beep() {
-  if (!audio || !$('chkSound').checked) return;
-  const t = audio.currentTime;
-  const osc = audio.createOscillator();
-  const gain = audio.createGain();
-  osc.frequency.value = 1320;
-  gain.gain.setValueAtTime(0.0001, t);
-  gain.gain.exponentialRampToValueAtTime(0.25, t + 0.01);
-  gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
-  osc.connect(gain);
-  gain.connect(audio.destination);
-  osc.start(t);
-  osc.stop(t + 0.13);
-}
-
-function flash() {
-  const el = $('flash');
-  el.classList.add('on');
-  requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove('on')));
-}
-
 let toastTimer = 0;
 function toast(html) {
   const el = $('toast');
@@ -246,7 +201,10 @@ function onAccepted(change) {
   if (isNew) captured.set(change.card, { answer: change.answer, t: change.t - roundStart });
   final.set(change.card, change.answer);
   updateChip(change.card, isNew);
-  if (isNew) { beep(); flash(); }
+  if (isNew) {
+    if ($('chkSound').checked) beep();
+    flash($('flash'));
+  }
   updateCount();
   if (sweep && capturedCount() >= expected()) endSweep(true);
 }

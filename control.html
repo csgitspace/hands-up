@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hands Up · Control</title>
+  <link rel="icon" href="assets/roy-hart-logo.png">
+  <link rel="stylesheet" href="src/ui/base.css">
+  <link rel="stylesheet" href="src/ui/app.css">
+  <style>
+    main { max-width: 1400px; }
+    .topbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .topbar .title { font-weight: 800; color: var(--purple-dark); font-size: 1.05rem; }
+    .topbar .sub { color: var(--grey); font-size: 0.85rem; }
+    .codechip { font-size: 1.05rem; font-weight: 800; letter-spacing: 0.12em; background: var(--tint); color: var(--purple-dark); border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; cursor: pointer; min-height: 40px; }
+    .conn { font-size: 0.85rem; font-weight: 700; }
+    .conn.bad { color: var(--bad); }
+
+    .grid2 { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(320px, 1fr); gap: 18px; align-items: start; }
+    @media (max-width: 1000px) { .grid2 { grid-template-columns: 1fr; } }
+    .qtop { display: flex; align-items: center; gap: 10px; }
+    .qtext { font-size: 1.6rem; font-weight: 800; line-height: 1.25; margin: 10px 0 16px; }
+    .opt { display: grid; grid-template-columns: 40px 1fr 70px; align-items: center; gap: 12px; margin: 8px 0; }
+    .opt .L { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; background: var(--tint); color: var(--purple-dark); }
+    .opt.correct .L { background: var(--ok); color: #fff; }
+    .opt .track { position: relative; height: 40px; border-radius: 10px; background: var(--tint); overflow: hidden; }
+    .opt .fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--lavender); border-radius: 10px; transition: width 0.4s; }
+    .opt.correct .fill { background: #7fd1a3; }
+    .opt .txt { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: calc(100% - 24px); }
+    .opt .n { text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .steps { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
+    .btn.step { min-height: 56px; font-size: 1.15rem; padding: 0 28px; background: #1f7a4d; }
+    .btn.step:hover { background: #17633e; }
+    .kbd { font-size: 0.75rem; opacity: 0.8; font-weight: 600; margin-left: 6px; }
+
+    .counter { display: flex; align-items: baseline; gap: 8px; }
+    .counter .big { font-size: 3rem; font-weight: 900; color: var(--purple-dark); line-height: 1; font-variant-numeric: tabular-nums; }
+    .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; margin-top: 14px; }
+    .tile { border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; display: flex; align-items: center; gap: 8px; background: var(--surface); min-height: 52px; }
+    .tile .no { font-weight: 800; color: var(--grey); width: 26px; text-align: right; font-variant-numeric: tabular-nums; flex: none; }
+    .tile .nm { flex: 1; min-width: 0; font-weight: 650; font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tile .ans { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; font-weight: 800; flex: none; background: var(--tint); color: #b7aec6; }
+    .tile.answered .ans { background: var(--purple); color: #fff; }
+    .tile.right { border-color: #9ad9b4; background: var(--ok-bg); }
+    .tile.right .ans { background: var(--ok); color: #fff; }
+    .tile.wrong { border-color: #f0b2ad; background: var(--bad-bg); }
+    .tile.wrong .ans { background: var(--bad); color: #fff; }
+    .missing { margin-top: 14px; font-size: 0.9rem; }
+
+    /* Privacy mode (laptop mirrored to the panel): blur names and answers; before reveal, the correct
+       choice looks like every other choice. */
+    body.private .nm, body.private .tile .ans, body.private .missing .names { filter: blur(7px); }
+    body.private .opt .n, body.private .opt .fill { visibility: hidden; }
+    body.private .opt.correct-hidden .L { background: var(--tint); color: var(--purple-dark); }
+    body.private .correct-hidden .tick { display: none; }
+
+    .qlist li { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); }
+    .qlist li:first-child { border-top: 0; }
+    .qlist .qn { font-weight: 800; color: var(--purple); width: 34px; }
+    .qlist .qt { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .qlist .res { font-size: 0.8rem; color: var(--grey); }
+    .qlist li.current { background: var(--tint); border-radius: 8px; }
+
+    .joinpanel { display: flex; gap: 24px; align-items: center; flex-wrap: wrap; }
+    .joinpanel .code { font-size: 4rem; font-weight: 900; letter-spacing: 0.14em; color: var(--purple); line-height: 1; }
+    .joinpanel .qr { width: 180px; height: 180px; }
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <a class="home" href="index.html"><img src="assets/roy-hart-logo.png" alt="Roy-Hart logo"><div><div class="wordmark">Hands Up</div><div class="by">by Roy-Hart</div></div></a>
+    <div class="topbar" style="margin-left:12px"><div><div class="title" id="className">Loading…</div><div class="sub" id="setTitle"></div></div></div>
+    <div class="spacer"></div>
+    <div class="topbar">
+      <span class="conn" id="conn"></span>
+      <button class="codechip" id="btnJoinInfo" type="button" title="Show how to join">Join: <span id="joinCode">····</span></button>
+      <button class="btn small secondary" id="btnPanel" type="button">Open panel view</button>
+      <button class="btn small secondary" id="btnPrivacy" type="button" aria-pressed="false">Hide names</button>
+      <button class="btn small danger" id="btnEnd" type="button">End session</button>
+    </div>
+  </header>
+  <main id="main"><p class="muted">Connecting to the session…</p></main>
+  <script type="module" src="src/live/control.js"></script>
+</body>
+</html>
