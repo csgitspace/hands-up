@@ -12,7 +12,7 @@ Status: **bench results in; classroom results pending.** Fill in the classroom s
 | 4 | Orientation → answer mapping | **Verified against the real decoder**; physical card check pending |
 | 5 | iPhone and Android on school Wi-Fi | Pending |
 | 6 | Decode load on the PC module | Pending (bench: ~22 ms per 1080p frame on a district laptop) |
-| 7 | Pages → Apps Script round trip | **Works** (CORS, redirect, JSON). ~0.65–1.0 s per call from a laptop |
+| 7 | Pages → Apps Script round trip | **Works** from the live site (CORS, redirect, JSON). Median 0.67–0.83 s, 0 errors |
 
 ## 1. Camera inside Apps Script (Path A): blocked
 
@@ -83,7 +83,16 @@ Paste **Copy as Markdown** output from the scanner page here.
 
 ## 7. API round trip
 
-From a district laptop on 2026-12-21, using curl rather than the page: 0.65–1.0 s per call, including Apps Script's 302 redirect. Time inside the script: 1–100 ms (lock + cache write ≈ 100 ms). Paste **Run all tests** output from the panel PC, the laptop and a phone here.
+Run from the live Pages site (real `github.io` origin, headless Chrome on a district laptop, 2026-12-21, 8 requests per test):
+
+| Test | n | Errors | First ms | Min | Median | p95 | Max | Server median |
+|---|---|---|---|---|---|---|---|---|
+| Ping | 8 | 0 | 1768 | 563 | 830 | 1768 | 1768 | 1 |
+| Observation batch (lock + cache write) | 8 | 0 | 1211 | 766 | 804 | 1211 | 1211 | 219 |
+| Poll, unchanged | 8 | 0 | 727 | 606 | 667 | 758 | 758 | 39 |
+| Parallel burst (8 at once) | 8 | 0 | 1462 | 594 | 802 | 1462 | 1462 | 241 |
+
+CORS, the 302 redirect and the JSON responses all work from the browser, with no preflight. Almost all of the time is Google's network and redirect overhead, not the script. Paste **Run all tests** output from the panel PC, the laptop and a phone here.
 
 **Latency budget note:** observation POST (~0.8 s) + poll interval (2 s) + poll round trip (~0.8 s) puts the worst case near the 3 s target. The same-browser BroadcastChannel path makes the panel instant when scanner and panel share a browser (the normal Cleartouch setup). Phase 5 will tell whether Firebase is needed for live state.
 
