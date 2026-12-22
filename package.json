@@ -1,0 +1,10 @@
+{
+  "name": "hands-up",
+  "private": true,
+  "description": "Hands Up by Roy-Hart: a card-based classroom response system. No build step; this file only runs tests.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test \"tests/**/*.test.js\"",
+    "serve": "npx --yes http-server -p 8080 -c-1 ."
+  }
+}

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hands Up · API Round Trip</title>
+  <link rel="icon" href="../assets/roy-hart-logo.png">
+  <link rel="stylesheet" href="../src/ui/base.css">
+  <style>
+    .fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+    .fields .wide { grid-column: 1 / -1; }
+    #log { font-family: var(--mono); font-size: 0.78rem; background: var(--tint); border-radius: 10px; padding: 10px; max-height: 220px; overflow: auto; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <img src="../assets/roy-hart-logo.png" alt="Roy-Hart logo">
+    <div><div class="wordmark">Hands Up</div><div class="by">by Roy-Hart</div></div>
+    <div class="spacer"></div>
+    <span class="tag">Phase 0 · API round trip</span>
+  </header>
+
+  <main>
+    <p class="eyebrow">Feasibility spike</p>
+    <h1>Pages → Apps Script round trip</h1>
+    <p class="lede">Checks that this GitHub Pages site can reach the Apps Script API (CORS, redirect, JSON) and measures latency. Run it on the panel PC, the teacher laptop and a phone on school Wi-Fi.</p>
+
+    <div class="card">
+      <div class="fields">
+        <label class="field wide">API URL<input id="inUrl" type="url" placeholder="https://script.google.com/macros/s/…/exec"></label>
+        <label class="field">Requests per test<input id="inN" type="number" min="1" max="100" value="20"></label>
+        <label class="field">Parallel clients<input id="inPar" type="number" min="1" max="20" value="8"></label>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <button class="btn" id="btnAll" type="button">Run all tests</button>
+        <button class="btn secondary" id="btnPing" type="button">Ping</button>
+        <button class="btn secondary" id="btnObs" type="button">Observation batch</button>
+        <button class="btn secondary" id="btnPoll" type="button">Poll (unchanged)</button>
+        <button class="btn secondary" id="btnPar" type="button">Parallel burst</button>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:16px">
+      <h2>Results</h2>
+      <div style="overflow:auto">
+        <table class="data" id="tbl">
+          <thead><tr><th>Test</th><th class="num">n</th><th class="num">Errors</th><th class="num">First ms</th><th class="num">Min</th><th class="num">Median</th><th class="num">p95</th><th class="num">Max</th><th class="num">Server median</th></tr></thead>
+          <tbody><tr><td colspan="9" class="muted">Not run yet.</td></tr></tbody>
+        </table>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <button class="btn small" id="btnCopy" type="button">Copy as Markdown</button>
+      </div>
+      <p class="muted" style="font-size:.8rem">Times are milliseconds from the browser's request to the parsed JSON response, including Apps Script's redirect. “Server” is the time spent inside the script itself. The first request is reported on its own because a cold start is slower.</p>
+      <h2 style="margin-top:16px">Log</h2>
+      <div id="log"></div>
+    </div>
+  </main>
+
+  <script type="module" src="../src/spike/roundtrip.js"></script>
+</body>
+</html>

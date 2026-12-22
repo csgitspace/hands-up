@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hands Up · Scanner Diagnostics</title>
+  <link rel="icon" href="../assets/roy-hart-logo.png">
+  <link rel="stylesheet" href="../src/ui/base.css">
+  <style>
+    main { max-width: 1500px; }
+    .layout { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(320px, 1fr); gap: 16px; align-items: start; }
+    @media (max-width: 980px) { .layout { grid-template-columns: 1fr; } }
+    .stage { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #120d1b; border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); }
+    .stage video, .stage img, .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+    .stage .empty { position: absolute; inset: 0; display: grid; place-items: center; color: #cfc6de; text-align: center; padding: 20px; }
+    .stage.mirror video { transform: scaleX(-1); }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin: 12px 0; }
+    .stat { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; }
+    .stat .k { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--grey); }
+    .stat .v { font-size: 1.25rem; font-weight: 750; color: var(--purple-dark); font-variant-numeric: tabular-nums; }
+    .stat .s { font-size: 0.75rem; color: var(--grey); font-variant-numeric: tabular-nums; }
+    .panel { display: flex; flex-direction: column; gap: 16px; }
+    .panel .card h2 { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .fields .wide { grid-column: 1 / -1; }
+    .controls .ctl { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center; margin-bottom: 8px; font-size: 0.85rem; }
+    .controls .ctl input, .controls .ctl select { grid-column: 1 / -1; }
+    .table-wrap { max-height: 420px; overflow: auto; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); }
+    .ans { font-weight: 800; font-size: 1rem; }
+    .trial-live { font-size: 0.9rem; margin-top: 10px; }
+    .big-timer { font-size: 2rem; font-weight: 800; color: var(--purple); font-variant-numeric: tabular-nums; }
+    details summary { cursor: pointer; font-weight: 650; color: var(--purple-dark); }
+    pre.info { white-space: pre-wrap; font-size: 0.75rem; background: var(--tint); padding: 10px; border-radius: 10px; max-height: 240px; overflow: auto; }
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <img src="../assets/roy-hart-logo.png" alt="Roy-Hart logo">
+    <div><div class="wordmark">Hands Up</div><div class="by">by Roy-Hart</div></div>
+    <div class="spacer"></div>
+    <span class="tag">Phase 0 · Scanner diagnostics</span>
+  </header>
+
+  <main>
+    <p class="eyebrow">Feasibility spike</p>
+    <h1>Scanner diagnostics</h1>
+    <p class="lede">Point the camera at the class, hold up test cards, and read what the scanner sees. Use <strong>Trials</strong> to record detection rates at each distance. Results stay in this browser until you copy or download them.</p>
+
+    <div class="layout">
+      <section>
+        <div class="stage" id="stage">
+          <video id="video" playsinline muted></video>
+          <img id="still" class="hidden" alt="Loaded test photo">
+          <canvas id="overlay"></canvas>
+          <div class="empty" id="empty">Choose <strong>&nbsp;Start camera&nbsp;</strong> or load a photo to begin.</div>
+        </div>
+
+        <div class="stats">
+          <div class="stat"><div class="k">Resolution</div><div class="v" id="stRes">–</div><div class="s" id="stResReq">requested –</div></div>
+          <div class="stat"><div class="k">Decode rate</div><div class="v" id="stFps">–</div><div class="s">frames / s</div></div>
+          <div class="stat"><div class="k">Decode time</div><div class="v" id="stMs">–</div><div class="s" id="stMsParts">–</div></div>
+          <div class="stat"><div class="k">This frame</div><div class="v" id="stNow">–</div><div class="s" id="stNowSub">cards found</div></div>
+          <div class="stat"><div class="k">Accepted</div><div class="v" id="stAcc">0</div><div class="s">cards with an answer</div></div>
+          <div class="stat"><div class="k">Smallest card</div><div class="v" id="stPpm">–</div><div class="s">px per module</div></div>
+        </div>
+
+        <div id="alerts"></div>
+
+        <div class="card">
+          <h2>Cards <span class="row"><button class="btn small secondary" id="btnResetCards" type="button">Clear answers</button></span></h2>
+          <div class="table-wrap">
+            <table class="data" id="cardTable">
+              <thead><tr><th>Card</th><th>Accepted</th><th>Now</th><th class="num">Angle°</th><th class="num">Lib°</th><th class="num">Tilt°</th><th class="num">px/mod</th><th>Pass</th><th class="num">Seen</th></tr></thead>
+              <tbody><tr><td colspan="9" class="muted">No cards seen yet.</td></tr></tbody>
+            </table>
+          </div>
+          <p class="muted" style="font-size:.8rem;margin:8px 0 0">Angle is computed from the code's corners (0 = upright). Lib° is the decoder's own rotation value, shown for comparison. Pass 2 means the card was found only by the tile pass.</p>
+        </div>
+      </section>
+
+      <aside class="panel">
+        <div class="card">
+          <h2>Camera</h2>
+          <div class="fields">
+            <label class="field wide">Camera<select id="selCamera"><option value="">Default camera</option></select></label>
+            <label class="field">Ask for<select id="selRes"></select></label>
+            <label class="field">Max decode FPS<input id="inMaxFps" type="number" min="1" max="30" value="15"></label>
+            <label class="check wide"><input type="checkbox" id="chkMirror"> Mirror the preview (cosmetic only; the decoder never sees a mirrored frame)</label>
+          </div>
+          <div class="row" style="margin-top:12px">
+            <button class="btn" id="btnCamera" type="button">Start camera</button>
+            <label class="btn secondary" for="inPhoto">Load photo</label>
+            <input id="inPhoto" type="file" accept="image/*" class="hidden">
+            <button class="btn secondary" id="btnSaveFrame" type="button" disabled>Save frame</button>
+          </div>
+          <details style="margin-top:12px" id="detControls">
+            <summary>Camera controls</summary>
+            <div class="controls" id="controls" style="margin-top:10px"><p class="muted">Start the camera to see which controls it offers.</p></div>
+          </details>
+          <details style="margin-top:8px">
+            <summary>Track details</summary>
+            <pre class="info" id="trackInfo">–</pre>
+          </details>
+        </div>
+
+        <div class="card">
+          <h2>Detection</h2>
+          <div class="fields">
+            <label class="field">Engine<select id="selEngine"><option value="zxing">zxing-wasm</option><option value="native">BarcodeDetector</option></select></label>
+            <label class="field">Expected cards<input id="inExpected" type="number" min="1" max="40" value="30"></label>
+            <label class="field">Tile pass<select id="selTiles"><option value="off">Off</option><option value="auto" selected>Auto (if cards missing)</option><option value="always">Always</option></select></label>
+            <label class="field">Tile grid<select id="selGrid"><option value="2x2">2 × 2</option><option value="3x2" selected>3 × 2</option><option value="4x3">4 × 3</option></select></label>
+            <label class="field">Binarizer<select id="selBinarizer"><option>LocalAverage</option><option>GlobalHistogram</option><option>FixedThreshold</option></select></label>
+            <label class="field">CPU budget<select id="selCpu"><option value="0.5">50%</option><option value="0.7" selected>70%</option><option value="0.9">90%</option><option value="1">100%</option></select></label>
+            <label class="check"><input type="checkbox" id="chkHarder" checked> Try harder</label>
+            <label class="check"><input type="checkbox" id="chkDownscale" checked> Try downscale</label>
+            <label class="field">Max tilt°<input id="inTilt" type="number" min="5" max="44" value="25"></label>
+            <label class="field">Stable reads<input id="inReads" type="number" min="1" max="10" value="2"></label>
+            <label class="field">Stable ms<input id="inMinMs" type="number" min="0" max="3000" step="50" value="250"></label>
+            <label class="check"><input type="checkbox" id="chkSwap"> Swap B/D</label>
+          </div>
+          <p class="muted" style="font-size:.8rem;margin:10px 0 0" id="engineNote"></p>
+        </div>
+
+        <div class="card">
+          <h2>Trial</h2>
+          <div class="fields">
+            <label class="field">Distance (ft)<input id="inDist" type="number" min="1" max="60" value="10"></label>
+            <label class="field">Duration (s)<input id="inDur" type="number" min="3" max="120" value="10"></label>
+            <label class="field">Card size<select id="selSize"><option>Standard</option><option>Large</option><option>Tabloid</option><option>Other</option></select></label>
+            <label class="field">EC level / quiet zone<select id="selEc"><option>Q / 4</option><option>H / 4</option><option>M / 4</option><option>L / 4</option><option>Q / 2</option><option>H / 2</option></select></label>
+            <label class="field wide">Students hold<select id="selAnswer">
+              <option value="any">Any answer (don't score correctness)</option>
+              <option value="A">Everyone A</option><option value="B">Everyone B</option><option value="C">Everyone C</option><option value="D">Everyone D</option>
+              <option value="pattern">Pattern: card 1 = A, 2 = B, 3 = C, 4 = D, 5 = A…</option>
+            </select></label>
+            <label class="field wide">Notes (lighting, camera position, room)<input id="inNotes" type="text" placeholder="e.g. Room 214, camera top-center, blinds open"></label>
+          </div>
+          <div class="row" style="margin-top:12px">
+            <button class="btn" id="btnTrial" type="button" disabled>Start trial (Space)</button>
+          </div>
+          <div class="trial-live hidden" id="trialLive">
+            <div class="big-timer" id="trialTimer">0.0 s</div>
+            <div id="trialNow" class="muted"></div>
+          </div>
+          <p class="muted" style="font-size:.8rem;margin:10px 0 0">Say “cards up” and start the trial at the same moment. The ≤ 2 s column counts cards read correctly within 2 seconds. The exit target is 95% or better at the farthest seat.</p>
+        </div>
+
+        <div class="card">
+          <h2>Results</h2>
+          <div class="table-wrap" style="max-height:300px">
+            <table class="data" id="trialTable">
+              <thead><tr><th>#</th><th class="num">ft</th><th>Card</th><th class="num">≤2 s</th><th class="num">Correct</th><th class="num">Per frame</th><th class="num">ms</th><th class="num">px/mod</th></tr></thead>
+              <tbody><tr><td colspan="8" class="muted">No trials yet.</td></tr></tbody>
+            </table>
+          </div>
+          <div class="row" style="margin-top:12px">
+            <button class="btn small" id="btnCopyMd" type="button">Copy as Markdown</button>
+            <button class="btn small secondary" id="btnCsv" type="button">Download CSV</button>
+            <button class="btn small secondary" id="btnCopySetup" type="button">Copy setup info</button>
+            <button class="btn small danger" id="btnClearTrials" type="button">Clear</button>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <script type="module" src="../src/spike/scan-diagnostics.js"></script>
+</body>
+</html>

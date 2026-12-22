@@ -1,0 +1,103 @@
+<!doctype html>
+<html>
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <style>
+    body { font-family: system-ui, 'Segoe UI', Roboto, Arial, sans-serif; margin: 0; background: #faf9fc; color: #211a2e; }
+    header { background: #fff; border-bottom: 1px solid #e4ddef; padding: 12px 20px; font-weight: 800; color: #4a2f78; font-size: 1.2rem; }
+    header small { font-weight: 600; color: #636263; font-size: .75rem; margin-left: 8px; }
+    main { max-width: 900px; margin: 0 auto; padding: 20px 16px 48px; }
+    h1 { color: #4a2f78; font-size: 1.5rem; margin: 0 0 6px; }
+    p { color: #636263; }
+    button { min-height: 44px; padding: 0 18px; border-radius: 999px; border: 0; background: #63419a; color: #fff; font: inherit; font-weight: 650; cursor: pointer; margin: 4px 8px 4px 0; }
+    button.secondary { background: #f3f0f8; color: #4a2f78; border: 1px solid #e4ddef; }
+    .result { font-size: 1.3rem; font-weight: 800; padding: 14px 18px; border-radius: 14px; margin: 16px 0; }
+    .ok { background: #e3f4ea; color: #1f7a4d; }
+    .bad { background: #fde7e5; color: #b3261e; }
+    .wait { background: #f3f0f8; color: #4a2f78; }
+    video { width: 100%; background: #120d1b; border-radius: 14px; margin-top: 12px; }
+    pre { white-space: pre-wrap; background: #f3f0f8; padding: 12px; border-radius: 10px; font-size: .78rem; }
+  </style>
+</head>
+<body>
+  <header>Hands Up <small>by Roy-Hart · Phase 0 · Path A camera test</small></header>
+  <main>
+    <h1>Camera inside Apps Script</h1>
+    <p>This page is served by Apps Script's HTML Service, inside Google's sandboxed frame. It checks whether the browser lets that frame use the camera. If it works here, the all-Apps-Script build (Path A) is possible. Take a screenshot of the result and the details below.</p>
+    <button id="btnStart">Test camera</button>
+    <button id="btnDecode" class="secondary" disabled>Try decoding QR cards (10 s)</button>
+    <div id="result" class="result wait">Not tested yet.</div>
+    <video id="video" playsinline muted></video>
+    <pre id="details">–</pre>
+  </main>
+  <script>
+    var PAGES_BASE = <?!= JSON.stringify(pagesBase) ?>;
+    var details = {
+      userAgent: navigator.userAgent,
+      origin: location.origin,
+      inIframe: window.top !== window.self,
+      isSecureContext: window.isSecureContext,
+      hasMediaDevices: !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia),
+      permissionsPolicyAllowsCamera: (document.featurePolicy && document.featurePolicy.allowsFeature) ? document.featurePolicy.allowsFeature('camera') : 'unknown',
+    };
+    var stream = null;
+    var $ = function (id) { return document.getElementById(id); };
+    function show(cls, text) { $('result').className = 'result ' + cls; $('result').textContent = text; }
+    function dump() { $('details').textContent = JSON.stringify(details, null, 2); }
+    dump();
+
+    $('btnStart').addEventListener('click', async function () {
+      show('wait', 'Asking for the camera…');
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 3840 }, height: { ideal: 2160 } }, audio: false });
+        var track = stream.getVideoTracks()[0];
+        $('video').srcObject = stream;
+        await $('video').play();
+        var s = track.getSettings();
+        details.camera = { label: track.label, width: s.width, height: s.height, frameRate: s.frameRate };
+        details.capabilities = track.getCapabilities ? track.getCapabilities() : null;
+        var cams = (await navigator.mediaDevices.enumerateDevices()).filter(function (d) { return d.kind === 'videoinput'; });
+        details.cameras = cams.map(function (c) { return c.label || '(no label)'; });
+        show('ok', 'Camera WORKS in Apps Script: ' + s.width + '×' + s.height + ' from “' + track.label + '”');
+        $('btnDecode').disabled = false;
+      } catch (err) {
+        details.error = { name: err.name, message: err.message };
+        show('bad', 'Camera BLOCKED in Apps Script: ' + err.name + (err.message ? ' (' + err.message + ')' : ''));
+      }
+      dump();
+    });
+
+    // Loads the same vendored decoder from GitHub Pages (CORS) and runs it on the page itself
+    // (a cross-origin worker isn't allowed here), to see whether decoding is practical in this frame.
+    $('btnDecode').addEventListener('click', async function () {
+      var v = $('video');
+      show('wait', 'Loading the decoder from ' + PAGES_BASE + ' …');
+      try {
+        var mod = await import(PAGES_BASE + '/vendor/zxing-wasm/reader/index.js');
+        var wasm = PAGES_BASE + '/vendor/zxing-wasm/reader/zxing_reader.wasm';
+        await mod.prepareZXingModule({ overrides: { locateFile: function (p, prefix) { return p.endsWith('.wasm') ? wasm : prefix + p; } }, fireImmediately: true });
+        var c = document.createElement('canvas');
+        c.width = v.videoWidth; c.height = v.videoHeight;
+        var ctx = c.getContext('2d', { willReadFrequently: true });
+        var seen = {}, frames = 0, ms = 0, t0 = performance.now();
+        while (performance.now() - t0 < 10000) {
+          var f0 = performance.now();
+          ctx.drawImage(v, 0, 0);
+          var res = await mod.readBarcodes(ctx.getImageData(0, 0, c.width, c.height), { formats: ['QRCode'], tryHarder: true, maxNumberOfSymbols: 40 });
+          ms += performance.now() - f0; frames++;
+          res.forEach(function (r) { if (r.isValid) seen[r.text] = true; });
+          show('wait', 'Decoding… ' + frames + ' frames, ' + Object.keys(seen).length + ' different codes seen');
+          await new Promise(function (r) { setTimeout(r, 30); });
+        }
+        details.decode = { frames: frames, avgMs: Math.round(ms / frames), codesSeen: Object.keys(seen).sort() };
+        show('ok', 'Decoding works here: ' + Object.keys(seen).length + ' codes, ' + Math.round(ms / frames) + ' ms per frame (on the page thread)');
+      } catch (err) {
+        details.decodeError = { name: err.name, message: err.message };
+        show('bad', 'Decoder could not run here: ' + err.name + ' ' + err.message);
+      }
+      dump();
+    });
+  </script>
+</body>
+</html>

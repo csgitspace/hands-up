@@ -1,0 +1,8 @@
+# clasp: local project binding (script ID) and credentials stay off the public repo
+.clasp.json
+.clasprc.json
+
+node_modules/
+.DS_Store
+Thumbs.db
+*.log

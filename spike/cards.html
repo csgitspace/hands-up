@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hands Up · Test Cards</title>
+  <link rel="icon" href="../assets/roy-hart-logo.png">
+  <link rel="stylesheet" href="../src/ui/base.css">
+  <style id="pageSize">@page { size: letter portrait; margin: 0; }</style>
+  <style>
+    .fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+    .geo { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-top: 16px; }
+    .geo div { background: var(--tint); border-radius: 10px; padding: 8px 12px; }
+    .geo .k { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--grey); }
+    .geo .v { font-size: 1.1rem; font-weight: 750; color: var(--purple-dark); }
+    #sheets { margin-top: 24px; }
+    .sheet { position: relative; background: #fff; overflow: hidden; break-after: page; }
+    .sheet svg { position: absolute; inset: 0; }
+    @media screen {
+      #sheets { zoom: 0.55; }
+      .sheet { margin: 0 auto 32px; box-shadow: 0 2px 16px rgba(0, 0, 0, 0.18); }
+    }
+    @media print {
+      body { background: #fff; }
+      .no-print { display: none !important; }
+      main { padding: 0; max-width: none; }
+      #sheets { margin: 0; }
+    }
+  </style>
+</head>
+<body>
+  <header class="app-header no-print">
+    <img src="../assets/roy-hart-logo.png" alt="Roy-Hart logo">
+    <div><div class="wordmark">Hands Up</div><div class="by">by Roy-Hart</div></div>
+    <div class="spacer"></div>
+    <span class="tag">Phase 0 · Test cards</span>
+  </header>
+
+  <main>
+    <section class="no-print">
+      <p class="eyebrow">Feasibility spike</p>
+      <h1>Print test cards</h1>
+      <p class="lede">Print a set in each size you want to test, on white matte paper, at <strong>100% / Actual size</strong> with margins set to <strong>None</strong>. Measure the 1-inch bar in the corner of each printed sheet. If it isn't exactly 1 inch, the printer scaled the page. Laminate with <strong>matte</strong> film only.</p>
+
+      <div class="card">
+        <div class="fields">
+          <label class="field">Size<select id="selLayout"></select></label>
+          <label class="field">Error correction<select id="selEc"><option value="L">L (7%)</option><option value="M">M (15%)</option><option value="Q" selected>Q (25%)</option><option value="H">H (30%)</option></select></label>
+          <label class="field">Quiet zone<select id="selQz"><option value="4" selected>4 modules (QR spec)</option><option value="2">2 modules (test only)</option></select></label>
+          <label class="field">First card<input id="inFrom" type="number" min="1" max="40" value="1"></label>
+          <label class="field">Last card<input id="inTo" type="number" min="1" max="40" value="40"></label>
+          <label class="check" style="align-self:end"><input type="checkbox" id="chkGuides" checked> Cut guides</label>
+        </div>
+        <div class="geo" id="geo"></div>
+        <div class="callout" id="note"></div>
+        <div class="row" style="margin-top:12px">
+          <button class="btn" id="btnPrint" type="button">Print</button>
+          <span class="muted" id="count"></span>
+        </div>
+      </div>
+    </section>
+
+    <div id="sheets"></div>
+  </main>
+
+  <script type="module" src="../src/spike/cards.js"></script>
+</body>
+</html>
