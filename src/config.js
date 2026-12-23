@@ -13,4 +13,4 @@ export const IS_LOCAL = typeof location !== 'undefined' && ['localhost', '127.0.
 export const API_URL = IS_LOCAL ? '/api' : 'https://script.google.com/macros/s/AKfycbwWXDlwwV5hUfVrcUMqwaan2DmNG24ieU90Lh6ZEuWdtAavZ7T2fCM6FtXq-VXhr_-O6Q/exec';
 
 // Google sign-in client (Google Cloud -> Google Auth Platform -> Clients). Public by design.
-export const GOOGLE_CLIENT_ID = '';
+export const GOOGLE_CLIENT_ID = '95174415950-f7lktfghq7o0tnm63pfkk51loql8iv8t.apps.googleusercontent.com';
