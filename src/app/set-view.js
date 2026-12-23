@@ -67,7 +67,7 @@ export async function renderSet(el, setId) {
       ${readonly ? '' : `<div class="row" style="margin-top:16px">
         <button class="btn secondary" id="btnAddQ" type="button">+ Question</button>
         <button class="btn secondary" id="btnAddTF" type="button">+ True / False</button>
-        <button class="btn secondary" id="btnPasteQ" type="button">Paste questions…</button></div>
+        <button class="btn secondary" id="btnPasteQ" type="button">Import questions…</button></div>
       ${set.setId ? '<p style="margin-top:28px"><button class="btn small danger" id="btnDelete" type="button">Delete this set</button></p>' : ''}`}`;
 
     if (!readonly) bindEditor();
@@ -110,7 +110,7 @@ export async function renderSet(el, setId) {
     });
     el.querySelector('#btnAddQ').addEventListener('click', () => { questions.push(blank()); markDirty(); render(); focusLast(); });
     el.querySelector('#btnAddTF').addEventListener('click', () => { questions.push({ ...blank(), A: 'True', B: 'False' }); markDirty(); render(); focusLast(); });
-    el.querySelector('#btnPasteQ').addEventListener('click', pasteDialog);
+    el.querySelector('#btnPasteQ').addEventListener('click', importDialog);
     const save = el.querySelector('#btnSave');
     save.addEventListener('click', () => busy(save, async () => {
       const keep = questions.filter((q) => q.text || q.A || q.B || q.C || q.D);
@@ -141,30 +141,83 @@ export async function renderSet(el, setId) {
     if (cards.length) cards[cards.length - 1].focus();
   };
 
-  const pasteDialog = () => {
-    const d = openDialog(`<h2>Paste questions</h2>
-      <p class="muted">One question, then its choices on their own lines. Put * before the correct choice.</p>
-      <textarea id="pasteText" rows="10" placeholder="1. What is the powerhouse of the cell?&#10;A) Nucleus&#10;*B) Mitochondria&#10;C) Ribosome"></textarea>
-      <div id="pastePreview" style="margin-top:10px"></div>
-      <div class="dlg-actions"><button class="btn secondary" data-close type="button">Cancel</button><button class="btn" id="btnPasteAdd" type="button" disabled>Add questions</button></div>`);
-    const text = d.querySelector('#pasteText');
-    const add = d.querySelector('#btnPasteAdd');
-    let parsed = { questions: [], errors: [] };
-    text.addEventListener('input', () => {
-      parsed = parseQuestions(text.value);
-      add.disabled = !parsed.questions.length;
-      add.textContent = parsed.questions.length ? `Add ${plural(parsed.questions.length, 'question')}` : 'Add questions';
-      d.querySelector('#pastePreview').innerHTML =
-        parsed.errors.map((e) => `<div class="callout bad" style="margin:6px 0">Line ${e.line}: ${esc(e.message)}</div>`).join('') +
-        parsed.questions.slice(0, 50).map((q, i) => `<div class="preview-q">${i + 1}. ${esc(q.text)}<br>${LETTERS.filter((L) => q[L]).map((L) => (q.correct === L ? `<b>${L}) ${esc(q[L])} ✓</b>` : `${L}) ${esc(q[L])}`)).join(' &nbsp; ')}</div>`).join('');
+  /**
+   * Import: paste text (parsed here), or a CSV file / Google Sheet / Google Form (parsed by the
+   * server). Every route ends in the same preview; nothing is saved until the set is saved.
+   */
+  const importDialog = () => {
+    const d = openDialog(`<h2>Import questions</h2>
+      <div class="tabs" role="tablist" style="margin-bottom:12px">
+        <button type="button" role="tab" data-src="paste" aria-selected="true">Paste</button>
+        <button type="button" role="tab" data-src="csv">CSV file</button>
+        <button type="button" role="tab" data-src="link">Google Sheet or Form</button></div>
+      <div data-pane="paste">
+        <p class="muted" style="margin-top:0">One question, then its choices on their own lines. Put * before the correct choice.</p>
+        <textarea id="pasteText" rows="9" placeholder="1. What is the powerhouse of the cell?&#10;A) Nucleus&#10;*B) Mitochondria&#10;C) Ribosome"></textarea></div>
+      <div data-pane="csv" class="hidden">
+        <p class="muted" style="margin-top:0">Columns: <strong>Question, A, B, C, D, Correct</strong> (Correct can be a letter, 1-4, or the right choice's text). Kahoot and Quizizz spreadsheet templates work too.</p>
+        <input type="file" id="csvFile" accept=".csv,text/csv"></div>
+      <div data-pane="link" class="hidden">
+        <p class="muted" style="margin-top:0" id="shareNote">First share the Sheet or Form with the Hands Up account…</p>
+        <div class="row"><label class="field" style="flex:1 1 320px">Link to the Sheet or Form (the address you see while editing it)<input id="linkUrl" type="url" placeholder="https://docs.google.com/…"></label>
+          <button class="btn secondary" id="btnFetch" type="button">Preview</button></div></div>
+      <div id="importPreview" style="margin-top:12px"></div>
+      <div class="dlg-actions"><button class="btn secondary" data-close type="button">Cancel</button><button class="btn" id="btnImportAdd" type="button" disabled>Add questions</button></div>`);
+    const add = d.querySelector('#btnImportAdd');
+    const preview = d.querySelector('#importPreview');
+    let found = [];
+
+    const show = ({ questions: qs, warnings = [], errors = [], source }) => {
+      found = qs;
+      add.disabled = !qs.length;
+      add.textContent = qs.length ? `Add ${plural(qs.length, 'question')}` : 'Add questions';
+      preview.innerHTML =
+        (source ? `<p class="muted" style="margin:0 0 6px">From <strong>${esc(source.title)}</strong>: ${plural(qs.length, 'question')}.</p>` : '') +
+        errors.map((e) => `<div class="callout bad" style="margin:6px 0">${esc(e)}</div>`).join('') +
+        warnings.map((w) => `<div class="callout warn" style="margin:6px 0">${esc(w)}</div>`).join('') +
+        qs.slice(0, 50).map((q, i) => `<div class="preview-q">${i + 1}. ${esc(q.text)}<br>${LETTERS.filter((L) => q[L]).map((L) => (q.correct === L ? `<b>${L}) ${esc(q[L])} ✓</b>` : `${L}) ${esc(q[L])}`)).join(' &nbsp; ')}</div>`).join('') +
+        (qs.length > 50 ? `<p class="muted">…and ${qs.length - 50} more.</p>` : '');
+    };
+    const fail = (err) => show({ questions: [], errors: [err.message] });
+
+    d.querySelectorAll('[data-src]').forEach((tab) => tab.addEventListener('click', () => {
+      d.querySelectorAll('[data-src]').forEach((t) => t.setAttribute('aria-selected', String(t === tab)));
+      d.querySelectorAll('[data-pane]').forEach((p) => p.classList.toggle('hidden', p.dataset.pane !== tab.dataset.src));
+      show({ questions: [] });
+      if (tab.dataset.src === 'link' && !d.dataset.info) {
+        d.dataset.info = '1';
+        teacherApi('importInfo').then((r) => {
+          d.querySelector('#shareNote').innerHTML = `First, share the file with <strong>${esc(r.serviceEmail)}</strong>: as a <strong>Viewer</strong> for a Sheet, or an <strong>Editor</strong> for a Form (Google requires editor access to read a quiz's answer key). For a Form, turn on <em>Make this a quiz</em> and set the answer key so the correct answers come across.`;
+        }, () => {});
+      }
+    }));
+
+    d.querySelector('#pasteText').addEventListener('input', (e) => {
+      const p = parseQuestions(e.target.value);
+      show({ questions: p.questions, errors: p.errors.map((x) => `Line ${x.line}: ${x.message}`) });
     });
+    d.querySelector('#csvFile').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      if (file.size > 200000) { fail(new Error('That file is too large (200 KB at most).')); return; }
+      preview.innerHTML = '<p class="muted">Reading…</p>';
+      try { show(await teacherApi('importPreview', { csv: await file.text(), fileName: file.name })); } catch (err) { fail(err); }
+    });
+    const fetchBtn = d.querySelector('#btnFetch');
+    const fetchLink = () => busy(fetchBtn, async () => {
+      preview.innerHTML = '<p class="muted">Opening the file…</p>';
+      try { show(await teacherApi('importPreview', { url: d.querySelector('#linkUrl').value })); } catch (err) { fail(err); }
+    }, 'Opening…');
+    fetchBtn.addEventListener('click', fetchLink);
+    d.querySelector('#linkUrl').addEventListener('keydown', (e) => { if (e.key === 'Enter') fetchLink(); });
+
     add.onclick = () => {
       const empty = questions.length === 1 && !questions[0].text && !questions[0].A;
-      questions = (empty ? [] : questions).concat(parsed.questions.map((q) => ({ ...blank(), ...q })));
+      questions = (empty ? [] : questions).concat(found.map((q) => ({ ...blank(), text: q.text, A: q.A, B: q.B, C: q.C, D: q.D, correct: q.correct, tag: q.tag || '' })));
       d.close();
       markDirty();
       render();
-      toast(`Added ${plural(parsed.questions.length, 'question')}. Save the set to keep them.`, 'ok');
+      toast(`Added ${plural(found.length, 'question')}. Save the set to keep them.`, 'ok');
     };
   };
 

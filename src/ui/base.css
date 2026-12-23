@@ -92,6 +92,7 @@ table.data th { background: var(--purple); color: #fff; text-align: left; paddin
 table.data td { padding: 5px 8px; border-bottom: 1px solid var(--line); }
 table.data tr:nth-child(even) td { background: #fbfafd; }
 .num { font-variant-numeric: tabular-nums; text-align: right; }
+table.data th.num { text-align: right; }
 .mono { font-family: var(--mono); font-size: 0.85em; }
 .muted { color: var(--grey); }
 .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; }

@@ -55,8 +55,8 @@ export async function renderHome(el, teacher) {
         <div class="card-head"><h2>Recent sessions</h2></div>
         ${sessions.sessions.length ? `<div style="overflow-x:auto"><table class="data"><thead><tr><th>When</th><th>Class</th><th>Questions</th><th class="num">Asked</th><th>Status</th></tr></thead><tbody>
           ${sessions.sessions.map((s) => `<tr><td>${esc(fmtWhen(s.startedAt))}</td><td>${esc(s.className)}</td><td>${esc(s.setTitle)}</td><td class="num">${s.questions || '–'}</td>
-            <td>${s.status === 'live' ? `<a href="control.html?s=${encodeURIComponent(s.sessionId)}">Live · open</a>` : `<span class="chip">${esc(s.status)}</span>`}</td></tr>`).join('')}
-          </tbody></table></div>` : '<p class="empty">Sessions you run will appear here. Reports come in a later update.</p>'}
+            <td>${s.status === 'live' ? `<a href="control.html?s=${encodeURIComponent(s.sessionId)}">Live · open</a>` : s.status === 'ended' && s.questions ? `<a href="#/report/${esc(s.sessionId)}">Report</a>` : `<span class="chip">${esc(s.status)}</span>`}</td></tr>`).join('')}
+          </tbody></table></div>` : '<p class="empty">Sessions you run will appear here, each with a report.</p>'}
       </section>
     </div>`;
 

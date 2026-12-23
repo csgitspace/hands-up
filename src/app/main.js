@@ -1,15 +1,18 @@
-// Teacher app: sign-in gate and a small hash router (#/, #/class/<id>, #/set/<id|new>).
+// Teacher app: sign-in gate and a small hash router (#/, #/class/<id>, #/set/<id|new>, #/report/<id>, #/admin).
 
 import { currentTeacher, renderSignIn, signOut } from '../auth.js';
 import { renderHome } from './home.js';
 import { renderClass } from './class-view.js';
 import { renderSet } from './set-view.js';
+import { renderReport } from './report-view.js';
+import { renderAdmin } from './admin-view.js';
 import { esc } from './ui.js';
 
 const view = document.getElementById('view');
 
 function showWho(t) {
   document.getElementById('who').classList.toggle('hidden', !t);
+  document.getElementById('adminLink').classList.toggle('hidden', !(t && t.role === 'admin'));
   document.getElementById('whoName').textContent = t ? t.name || t.email : '';
 }
 
@@ -45,6 +48,8 @@ async function route() {
   try {
     if (page === 'class' && id) await renderClass(view, id);
     else if (page === 'set' && id) await renderSet(view, id);
+    else if (page === 'report' && id) await renderReport(view, id);
+    else if (page === 'admin') await renderAdmin(view);
     else await renderHome(view, t);
   } catch (err) {
     if (err.code === 'AUTH_EXPIRED') {

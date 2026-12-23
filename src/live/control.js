@@ -54,8 +54,8 @@ function render(v) {
   if (v.status === 'ended') {
     main.innerHTML = `<section class="card" style="max-width:720px;margin:24px auto;text-align:center;padding:36px">
       <p class="eyebrow">Session complete</p><h1>Nice work!</h1>
-      <p class="lede" style="margin:8px auto 22px">${plural(v.history.length, 'question')} asked. Results are saved; reports are coming in a later update.</p>
-      <a class="btn" href="index.html">Back to Hands Up</a></section>`;
+      <p class="lede" style="margin:8px auto 22px">${plural(v.history.length, 'question')} asked. Results are saved.</p>
+      <div class="row" style="justify-content:center"><a class="btn" href="index.html#/report/${encodeURIComponent(v.sessionId)}">See the report</a><a class="btn secondary" href="index.html">Back to Hands Up</a></div></section>`;
     return;
   }
 

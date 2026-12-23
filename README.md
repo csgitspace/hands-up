@@ -2,7 +2,7 @@
 
 **by Roy-Hart.** A card-based classroom response system for Royalton-Hartland CSD. Students hold up a printed card turned so their answer (A–D) is on top. The teacher sweeps the room with an iPad, and results show up live. Students need no device and no login.
 
-**Status: Phase 2 (cards and rosters) done; Phase 1 awaiting its first real classroom session.**
+**Status: Phases 1-3 built (session loop, cards, imports and reports). Next: Phase 4, hardening.**
 - Plan: [docs/Hands-Up-Handoff.md](docs/Hands-Up-Handoff.md)
 - Decisions since the plan: [docs/decisions.md](docs/decisions.md)
 - Setup and deployment: [docs/setup.md](docs/setup.md)
@@ -32,14 +32,14 @@ present.html          classroom panel view (anonymous counts; results after reve
 scan.html             scanner + remote for the iPad (installable; joins by code or QR)
 join.html             join-code landing page (QR links open here)
 cards.html            card printer: full set or reprints, optional backs (no sign-in; cards carry no student data)
-src/app/              teacher app views
+src/app/              teacher app views, including reports (report-view), admin overview, charts and CSV export
 src/live/             control, present and scanner pages; SessionSync polling; join QR codes
 src/scan/             camera, decoder worker, orientation math, stability rule, card payloads, overlay
 src/sets/parse.js     paste-in question format
 src/cards/            card artwork (fronts and backs, SVG printed at 100%) and print-sheet layout
 src/api.js, auth.js   Apps Script client and teacher sign-in
 src/config.js         public config (API URL, Google client ID)
-apps-script/          Apps Script source, pushed with clasp (api, auth, classes, sets, session, data, roster, setup)
+apps-script/          Apps Script source, pushed with clasp (api, auth, classes, sets, session, data, roster, import, reports, admin, setup)
 tools/dev-server.mjs  local server: the site plus the real .gs code on fake data
 tools/gas/            Apps Script stand-ins for Node (tests and dev server)
 spike/                Phase 0 tools: test cards, iPad check, sweep trials, diagnostics, API round trip

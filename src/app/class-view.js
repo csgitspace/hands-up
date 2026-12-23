@@ -1,9 +1,10 @@
 // Class editor: names, card numbers, add/deactivate students, refresh from roster, print a card list.
 
 import { teacherApi } from '../auth.js';
-import { esc, busy, toast, plural } from './ui.js';
+import { esc, busy, toast, plural, fmtWhen } from './ui.js';
 import { parseNames } from './home.js';
 import { compressNumbers } from '../cards/sheets.js';
+import { percentLines, VIZ } from './charts.js';
 
 const MAX_CARDS = 40;
 
@@ -38,6 +39,10 @@ export async function renderClass(el, classId) {
     return null;
   };
 
+  // The editor re-renders on every change; the progress section below it loads once.
+  el.innerHTML = '<div id="classEditor"></div><div id="classProgress" class="screen-only"></div>';
+  const editor = el.querySelector('#classEditor');
+
   const render = () => {
     const bad = conflicts();
     const active = students.filter((s) => s.active).sort((a, b) => a.cardNumber - b.cardNumber);
@@ -45,7 +50,7 @@ export async function renderClass(el, classId) {
     const swapping = swapFrom !== null ? students[swapFrom] : null;
     const title = `${cls.name}${cls.period ? ` · Period ${cls.period}` : ''}`;
     const half = Math.ceil(active.length / 2);
-    el.innerHTML = `
+    editor.innerHTML = `
       <div class="screen-only">
       <a class="back" href="#/">‹ Home</a>
       <div class="page-head">
@@ -191,4 +196,55 @@ export async function renderClass(el, classId) {
     }));
   };
   render();
+  loadProgress(el.querySelector('#classProgress'), classId);
+}
+
+const pct = (v) => (v === null || v === undefined ? '–' : `${Math.round(v)}%`);
+
+/** Progress: a trend line over sessions (with its table), students to check in with, cards to check. */
+async function loadProgress(box, classId) {
+  box.innerHTML = '<section class="card" style="margin-top:18px"><h2>Progress</h2><p class="muted">Loading…</p></section>';
+  let r;
+  try {
+    r = await teacherApi('classReport', { classId });
+  } catch (err) {
+    box.innerHTML = `<section class="card" style="margin-top:18px"><h2>Progress</h2><p class="callout bad">${esc(err.message)}</p></section>`;
+    return;
+  }
+  if (!r.trend.length) {
+    box.innerHTML = '<section class="card" style="margin-top:18px"><h2>Progress</h2><p class="empty">Finished sessions with this class will show up here, with a report for each.</p></section>';
+    return;
+  }
+  const day = (iso) => new Date(iso).toLocaleDateString([], { month: 'short', day: 'numeric' });
+  const watch = r.students.filter((s) => s.pct !== null).slice(0, 5);
+  box.innerHTML = `
+    <section class="card" style="margin-top:18px">
+      <div class="card-head"><h2>Progress</h2><span class="muted">One point per session</span></div>
+      ${r.trend.length > 1 ? '<div id="trendChart"></div>' : '<p class="muted">After the next session you\'ll see a trend here.</p>'}
+      <div style="overflow-x:auto;margin-top:12px"><table class="data">
+        <thead><tr><th>Date</th><th>Questions</th><th class="num">Asked</th><th class="num">Correct</th><th class="num">Answered</th><th></th></tr></thead>
+        <tbody>${r.trend.slice().reverse().map((p) => `<tr><td>${esc(fmtWhen(p.startedAt))}</td><td>${esc(p.setTitle)}</td><td class="num">${p.questions}</td>
+          <td class="num">${pct(p.correctPct)}</td><td class="num">${pct(p.participationPct)}</td><td><a href="#/report/${esc(p.sessionId)}">Report</a></td></tr>`).join('')}</tbody>
+      </table></div>
+    </section>
+    <div class="cols" style="margin-top:18px">
+      <section class="card"><h2>Students to check in with</h2>
+        ${watch.length ? `<p class="muted" style="margin-top:0">Lowest scores across all sessions so far.</p><table class="data"><thead><tr><th class="num">Card</th><th>Student</th><th class="num">Score</th><th class="num">Answered</th></tr></thead>
+          <tbody>${watch.map((s) => `<tr><td class="num">${s.card ?? ''}</td><td>${esc(s.name)}</td><td class="num">${pct(s.pct)}</td><td class="num">${pct(s.participationPct)}</td></tr>`).join('')}</tbody></table>`
+          : '<p class="empty">No scored questions yet (questions need an answer key).</p>'}
+      </section>
+      <section class="card"><h2>Cards to check</h2>
+        ${r.cardHealth.length ? `<p class="muted" style="margin-top:0">Read on fewer than 60% of questions in the last five sessions: the card may be damaged or glossy, or not being held up.</p>
+          <ul class="list">${r.cardHealth.map((c) => `<li><div class="item"><span><span class="title">Card ${c.card ?? '?'} · ${esc(c.name)}</span>
+            <span class="sub">read on ${c.read} of ${c.asked} questions</span></span><a class="btn small secondary" href="cards.html?n=${esc(c.card)}">Reprint</a></div></li>`).join('')}</ul>`
+          : '<p class="empty">Every card is reading well.</p>'}
+      </section>
+    </div>`;
+  const chart = box.querySelector('#trendChart');
+  if (chart) {
+    percentLines(chart, r.trend.map((p) => ({ label: day(p.startedAt), tip: [`${day(p.startedAt)} · ${p.setTitle}`, `${plural(p.questions, 'question')}`] })), [
+      { name: 'Correct', color: VIZ.s1, values: r.trend.map((p) => p.correctPct) },
+      { name: 'Answered', color: VIZ.s2, values: r.trend.map((p) => p.participationPct) },
+    ]);
+  }
 }

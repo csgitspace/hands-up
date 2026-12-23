@@ -42,6 +42,13 @@ function routes_() {
     deleteSet: { auth: 'teacher', fn: deleteSet_ },
     startSession: { auth: 'teacher', fn: startSession_ },
     listSessions: { auth: 'teacher', fn: listSessions_ },
+    importInfo: { auth: 'teacher', fn: importInfo_ },
+    importPreview: { auth: 'teacher', fn: importPreview_ },
+    getSessionReport: { auth: 'teacher', fn: getSessionReport_ },
+    getSessionResponses: { auth: 'teacher', fn: getSessionResponses_ },
+    classReport: { auth: 'teacher', fn: classReport_ },
+    adminOverview: { auth: 'teacher', fn: adminOverview_ },
+    adminRosterCheck: { auth: 'teacher', fn: adminRosterCheck_ },
 
     // Phase 0 diagnostics (spike/roundtrip.html)
     spikeObserve: { auth: 'public', fn: spikeObserve_ },

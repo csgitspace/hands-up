@@ -38,6 +38,10 @@ To set or change properties by hand: **Project Settings → Script properties**.
 | `TEACHER_ALLOWLIST` | Optional. Staff who aren't on the Roster Sync Staff tab (aides, subs) |
 | `DATA_SHEET_ID` | Set by setup |
 
+### 2b. When permissions change
+
+If a new version adds a permission (Phase 3 added Google Forms, for quiz import), run **setup** once more in the editor and approve the new permission **before** updating the deployment. Otherwise the live API stops answering until it is approved.
+
 ### 3. Deploy the API
 
 ```sh
@@ -59,6 +63,9 @@ Push to `main`. GitHub Pages serves the repository root.
 | Teacher (laptop) | https://csgitspace.github.io/hands-up/ → sign in → **Start session** → the control screen opens. Space = next step, H = hide names, Q = quick question. |
 | Scanner (iPad) | https://csgitspace.github.io/hands-up/scan.html, added to the Home Screen. Type the 4-letter code or tap **Scan the code** and point at the QR on the teacher's screen. |
 | Cards | **Print cards** on the home page (a full set of 40), or on a class page (that class's cards, or **Reprint** one student's card). Large is the default. Print at 100%, laminate matte. |
+| Importing questions | In a question set: **Import questions…** → Paste, CSV file, or a Google Sheet / Form link. Share a Sheet with the service account as **Viewer**, a Form as **Editor**; turn on *Make this a quiz* in the Form so answers come across. |
+| Reports | The home page's recent sessions and each class page link to a report (scores, most-missed, student grid, CSV exports). Class pages also show progress over time and cards to check. |
+| Admin | Admins see an **Admin** button in the header: usage, cards to check, recent errors, and a roster check for "why can't this teacher see their sections". |
 | Classroom panel | **Open panel view** on the control screen (drag that window to the panel), or open `present.html` on the panel PC and type the code. |
 
 ## Local development

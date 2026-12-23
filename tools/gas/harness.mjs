@@ -40,14 +40,31 @@ class Range {
     return this;
   }
   getRow() { return this.row; }
+  createTextFinder(text) {
+    let entire = false;
+    const range = this;
+    return {
+      matchEntireCell(v) { entire = v; return this; },
+      findAll() {
+        const hits = [];
+        range.getValues().forEach((line, r) => line.forEach((v, c) => {
+          const cell = String(v);
+          if (entire ? cell === text : cell.includes(text)) hits.push(new Range(range.sheet, range.row + r, range.col + c, 1, 1));
+        }));
+        return hits;
+      },
+    };
+  }
   setNumberFormat() { return this; }
   setFontWeight() { return this; }
   setBackground() { return this; }
   setFontColor() { return this; }
 }
 
+let sheetIdSeq = 0;
 class Sheet {
-  constructor(spreadsheet, name) { this.spreadsheet = spreadsheet; this.name = name; this.data = []; }
+  constructor(spreadsheet, name) { this.spreadsheet = spreadsheet; this.name = name; this.data = []; this.id = sheetIdSeq++; }
+  getSheetId() { return this.id; }
   getName() { return this.name; }
   setName(n) { this.name = n; return this; }
   getLastRow() {
@@ -67,7 +84,10 @@ class Sheet {
 }
 
 class Spreadsheet {
-  constructor(id, name) { this.id = id; this.name = name; this.sheets = [new Sheet(this, 'Sheet1')]; }
+  constructor(id, name) { this.id = id; this.name = name; this.sheets = [new Sheet(this, 'Sheet1')]; this.owner = 'service-account@example.org'; this.editors = []; this.viewers = []; }
+  getOwner() { return { getEmail: () => this.owner }; }
+  getEditors() { return this.editors.map((e) => ({ getEmail: () => e })); }
+  getViewers() { return this.viewers.map((e) => ({ getEmail: () => e })); }
   getId() { return this.id; }
   getName() { return this.name; }
   getUrl() { return `https://docs.google.com/spreadsheets/d/${this.id}/edit`; }
@@ -92,10 +112,11 @@ export function createGas({ properties = {}, fetch } = {}) {
   const props = { ...properties };
   const cache = new Map();
   const log = [];
+  const forms = new Map(); // id -> {title, editors: [email], items: [{type, title, choices: [{value, correct}]}]}
   let idSeq = 0;
 
   const createSpreadsheet = (name) => {
-    const id = `mock-${++idSeq}-${crypto.randomBytes(4).toString('hex')}`;
+    const id = `mock${++idSeq}-${crypto.randomBytes(16).toString("hex")}`; // Google IDs are long; the importer checks
     const ss = new Spreadsheet(id, name);
     spreadsheets.set(id, ss);
     return ss;
@@ -141,6 +162,19 @@ export function createGas({ properties = {}, fetch } = {}) {
         remove(k) { cache.delete(k); },
       }),
     },
+    FormApp: {
+      ItemType: { MULTIPLE_CHOICE: 'MULTIPLE_CHOICE', LIST: 'LIST', CHECKBOX: 'CHECKBOX', TEXT: 'TEXT', PARAGRAPH_TEXT: 'PARAGRAPH_TEXT', SECTION_HEADER: 'SECTION_HEADER', PAGE_BREAK: 'PAGE_BREAK', IMAGE: 'IMAGE', VIDEO: 'VIDEO' },
+      openById(id) {
+        const f = forms.get(id);
+        if (!f) throw new Error(`No form with id ${id} (or no access)`);
+        const choiceItem = (it) => ({ getChoices: () => it.choices.map((c) => ({ getValue: () => c.value, isCorrectAnswer: () => !!c.correct })) });
+        return {
+          getTitle: () => f.title,
+          getEditors: () => f.editors.map((e) => ({ getEmail: () => e })),
+          getItems: () => f.items.map((it) => ({ getType: () => it.type, getTitle: () => it.title, asMultipleChoiceItem: () => choiceItem(it), asListItem: () => choiceItem(it) })),
+        };
+      },
+    },
     LockService: {
       getScriptLock: () => ({ waitLock() {}, tryLock: () => true, releaseLock() {}, hasLock: () => true }),
     },
@@ -165,6 +199,7 @@ export function createGas({ properties = {}, fetch } = {}) {
       computeDigest: (alg, s) => Array.from(crypto.createHash('sha256').update(String(s), 'utf8').digest()).map((b) => (b > 127 ? b - 256 : b)),
       base64EncodeWebSafe: (bytes) => Buffer.from(bytes.map((b) => b & 255)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_'),
       sleep() {},
+      parseCsv: parseCsv,
     },
     ContentService: {
       MimeType: { JSON: 'JSON' },
@@ -190,7 +225,30 @@ export function createGas({ properties = {}, fetch } = {}) {
     return JSON.parse(ctx.doPost({ postData: { contents: body } }).getContent());
   };
 
-  return { ctx, call, props, cache, spreadsheets, createSpreadsheet, log };
+  return { ctx, call, props, cache, spreadsheets, createSpreadsheet, forms, log };
+}
+
+/** RFC 4180 CSV, like Utilities.parseCsv. */
+function parseCsv(text) {
+  const rows = [];
+  let row = [];
+  let cell = '';
+  let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (quoted) {
+      if (ch === '"' && text[i + 1] === '"') { cell += '"'; i++; }
+      else if (ch === '"') quoted = false;
+      else cell += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === ',') { row.push(cell); cell = ''; }
+    else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && text[i + 1] === '\n') i++;
+      row.push(cell); rows.push(row); row = []; cell = '';
+    } else cell += ch;
+  }
+  if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+  return rows;
 }
 
 /** A Google tokeninfo stand-in: "test:<email>" tokens verify; "expired:<email>" ones are expired. */

@@ -230,14 +230,19 @@ function sessionView_(s, role, now) {
   return view;
 }
 
-/** Compact results for the Sessions row: per question, and each student's answer string. */
+/**
+ * Compact results for the Sessions row: per question (with its text, so reports survive later
+ * edits to the set) and each student's answer string, one character per question asked.
+ */
 function sessionSummary_(s) {
   var students = {};
   s.roster.forEach(function (r) {
     students[r.k] = s.history.map(function (h) { return h.ans.charAt(r.c - 1); }).join('');
   });
+  var byId = {};
+  s.questions.forEach(function (q) { byId[q.id] = q; });
   return {
-    v: 1,
+    v: 2,
     total: s.roster.length,
     questions: s.history.map(function (h) {
       var counts = { A: 0, B: 0, C: 0, D: 0 };
@@ -246,7 +251,11 @@ function sessionSummary_(s) {
         var a = h.ans.charAt(i);
         if (a !== '-') { counts[a]++; answered++; }
       }
-      return { id: h.id, index: h.index, quick: h.quick, correct: h.correct, counts: counts, answered: answered, right: h.correct ? counts[h.correct] : null };
+      var q = byId[h.id] || {};
+      return {
+        id: h.id, index: h.index, quick: h.quick, correct: h.correct, counts: counts, answered: answered, right: h.correct ? counts[h.correct] : null,
+        text: clip_(q.text, 300), choices: { A: clip_(q.A, 120), B: clip_(q.B, 120), C: clip_(q.C, 120), D: clip_(q.D, 120) },
+      };
     }),
     students: students,
   };
