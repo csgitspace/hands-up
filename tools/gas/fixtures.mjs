@@ -44,6 +44,9 @@ export function seedRoster(gas, sections = SECTIONS) {
   staff.data.push(['StaffID', 'Identifier', 'Username', 'Email', 'First', 'Last', 'Role', 'SchoolIDs']);
   staff.data.push(['T1', 't1', 'teacher', TEACHER, 'Test', 'Teacher', 'teacher', 'S1']);
   staff.data.push(['T2', 't2', 'other', OTHER_TEACHER.toUpperCase(), 'Other', 'Teacher', 'teacher', 'S1']);
+  const status = ss.insertSheet('Sync Status');
+  status.data.push(['Started', 'Finished', 'Result', 'Details']);
+  status.data.push(['2026-12-22T07:00:00.000Z', '2026-12-22T07:04:00.000Z', 'OK', 'Roster: 77 rows']);
   gas.props.ROSTER_SHEET_ID = ss.getId();
   return ss;
 }

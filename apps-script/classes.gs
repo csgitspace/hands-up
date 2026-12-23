@@ -78,6 +78,7 @@ function rosterSections_(teacher) {
   });
   return {
     ok: true,
+    lastSync: lastRosterSync_(),
     sections: teacherSections_(teacher.email).map(function (s) {
       s.classId = existing[s.sectionKey] || null; // already added
       return s;

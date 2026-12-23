@@ -140,6 +140,57 @@ describe('classes', () => {
   });
 });
 
+describe('roster check (why a teacher has no sections)', () => {
+  const addStaff = (gas, email, first, last) => {
+    gas.spreadsheets.get(gas.props.ROSTER_SHEET_ID).getSheetByName('Staff').data.push(['T9', 't9', email.split('@')[0], email, first, last, 'teacher', 'S1']);
+    gas.cache.clear();
+  };
+  const roster = (gas) => gas.spreadsheets.get(gas.props.ROSTER_SHEET_ID).getSheetByName('Roster');
+
+  test('a teacher with sections', () => {
+    const gas = bootGas();
+    const r = gas.ctx.rosterCheck_(TEACHER.toUpperCase());
+    assert.equal(r.staff.onStaffTab, true);
+    assert.deepEqual([...r.roster.sectionsForThisEmail], ['Biology (period 3): 28 students', 'Chemistry (period 5): 24 students']);
+    assert.match(r.verdict, /lists 2 section/);
+    assert.equal(r.lastSync.result, 'OK');
+  });
+
+  test('on the Staff tab but no student rows: assigned after the last sync, or no students yet', () => {
+    const gas = bootGas();
+    addStaff(gas, 'csmith@example.org', 'Casey', 'Smith');
+    const r = gas.ctx.rosterCheck_('csmith@example.org');
+    assert.equal(r.roster.sectionsForThisEmail.length, 0);
+    assert.match(r.verdict, /no student rows list this teacher.*last synced/);
+  });
+
+  test('sections that carry the teacher by name but under another email', () => {
+    const gas = bootGas();
+    addStaff(gas, 'csmith@example.org', 'Casey', 'Smith');
+    roster(gas).data.push(['777002', 'Kid', 'One', '', '9', 'RHHS', 'ALG-1', 'Algebra', '1', '101', 'Smith, Casey', 'casey.smith@example.org', 'SEC-ALG-1']);
+    const r = gas.ctx.rosterCheck_('csmith@example.org');
+    assert.deepEqual([...r.roster.sectionsListingThisNameWithOtherEmail], ['casey.smith@example.org -> Algebra (period 1)']);
+    assert.match(r.verdict, /different \(or blank\) email/);
+  });
+
+  test('not staff at all, and an admin who is not in eSchoolData', () => {
+    const gas = bootGas();
+    assert.match(gas.ctx.rosterCheck_('nobody@example.org').verdict, /sign-in is refused/);
+    assert.match(gas.ctx.rosterCheck_(ADMIN).verdict, /Not in eSchoolData \(signed in through the admin list\)/);
+  });
+
+  test('an empty section list is not cached, so a roster fix shows up at once', () => {
+    const gas = bootGas();
+    addStaff(gas, 'csmith@example.org', 'Casey', 'Smith');
+    const t = signIn(gas, 'csmith@example.org');
+    const first = ok(gas.call('rosterSections', { teacherToken: t }));
+    assert.equal(first.sections.length, 0);
+    assert.equal(first.lastSync.finished, '2026-12-22T07:04:00.000Z');
+    roster(gas).data.push(['777003', 'Kid', 'Two', '', '9', 'RHHS', 'ALG-2', 'Algebra', '2', '101', 'Smith, Casey', 'csmith@example.org', 'SEC-ALG-2']);
+    assert.equal(ok(gas.call('rosterSections', { teacherToken: t })).sections.length, 1);
+  });
+});
+
 describe('question sets', () => {
   const q = (text, correct = 'A') => ({ text, A: 'one', B: 'two', C: 'three', correct });
 
