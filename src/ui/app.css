@@ -73,8 +73,20 @@ table.students td { vertical-align: middle; }
 .preview-q { font-size: 0.88rem; border-left: 3px solid var(--lavender); padding: 4px 10px; margin: 6px 0; }
 .preview-q b { color: var(--ok); }
 
+/* printed class card list (class page → Print card list) */
+.print-only { display: none; }
+.class-list .pl-head { display: flex; gap: 14px; align-items: center; border-bottom: 4px solid var(--purple); padding-bottom: 10px; margin-bottom: 16px; }
+.class-list .pl-head img { width: 56px; height: 56px; }
+.class-list .pl-brand { font-size: 0.8rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--purple); }
+.class-list h1 { margin: 2px 0; }
+.class-list table.data td { padding: 7px 10px; font-size: 1rem; }
+.class-list td.card-no { font-weight: 800; width: 56px; color: var(--purple-dark); }
+
 @media print {
-  .app-header, .no-print, .btn { display: none !important; }
+  .app-header, .no-print, .screen-only, .btn, .toast, dialog { display: none !important; }
+  .print-only { display: block !important; }
   body { background: #fff; }
+  main { padding: 0; }
   .card { box-shadow: none; border: 0; }
+  table.data th, .class-list .pl-head { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }

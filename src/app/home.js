@@ -34,7 +34,8 @@ export async function renderHome(el, teacher) {
         <section class="card">
           <div class="card-head"><h2>My classes</h2>
             <div class="row"><button class="btn small" id="btnRoster" type="button">Add from my roster</button>
-            <button class="btn small secondary" id="btnPaste" type="button">Paste a class list</button></div></div>
+            <button class="btn small secondary" id="btnPaste" type="button">Paste a class list</button>
+            <a class="btn small secondary" href="cards.html">Print cards</a></div></div>
           ${classes.classes.length ? `<ul class="list">${classes.classes.map((c) => `
             <li><a class="item" href="#/class/${esc(c.classId)}"><span><span class="title">${esc(c.name)}</span>
               <span class="sub">${c.period ? `Period ${esc(c.period)} · ` : ''}${plural(c.students, 'student')}</span></span><span aria-hidden="true">›</span></a></li>`).join('')}</ul>`

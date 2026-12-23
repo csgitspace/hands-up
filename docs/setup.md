@@ -58,6 +58,7 @@ Push to `main`. GitHub Pages serves the repository root.
 |---|---|
 | Teacher (laptop) | https://csgitspace.github.io/hands-up/ → sign in → **Start session** → the control screen opens. Space = next step, H = hide names, Q = quick question. |
 | Scanner (iPad) | https://csgitspace.github.io/hands-up/scan.html, added to the Home Screen. Type the 4-letter code or tap **Scan the code** and point at the QR on the teacher's screen. |
+| Cards | **Print cards** on the home page (a full set of 40), or on a class page (that class's cards, or **Reprint** one student's card). Large is the default. Print at 100%, laminate matte. |
 | Classroom panel | **Open panel view** on the control screen (drag that window to the panel), or open `present.html` on the panel PC and type the code. |
 
 ## Local development

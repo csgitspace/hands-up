@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hands Up · Print Cards</title>
+  <link rel="icon" href="assets/roy-hart-logo.png">
+  <link rel="stylesheet" href="src/ui/base.css">
+  <link rel="stylesheet" href="src/ui/app.css">
+  <style id="pageSize">@page { size: letter portrait; margin: 0; }</style>
+  <style>
+    main { max-width: 1100px; }
+    .opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; align-items: end; }
+    .which { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
+    .which input[type='text'] { width: 180px; }
+    .tips { margin: 0; padding-left: 20px; color: var(--grey); font-size: 0.92rem; }
+    .tips li { margin: 3px 0; }
+    #sheets { margin-top: 24px; }
+    .sheet { position: relative; background: #fff; overflow: hidden; break-after: page; }
+    .sheet svg { position: absolute; inset: 0; }
+    @media screen {
+      #sheets { zoom: 0.5; display: flex; flex-wrap: wrap; gap: 40px; justify-content: center; }
+      .sheet { box-shadow: 0 2px 16px rgba(0, 0, 0, 0.18); }
+      .sheet.back { outline: 6px dashed var(--lavender); outline-offset: -6px; }
+    }
+    @media print {
+      body { background: #fff; }
+      .app-header, .no-print { display: none !important; }
+      main { padding: 0; max-width: none; }
+      #sheets { margin: 0; }
+    }
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <a class="home" href="index.html"><img src="assets/roy-hart-logo.png" alt="Roy-Hart logo"><div><div class="wordmark">Hands Up</div><div class="by">by Roy-Hart</div></div></a>
+  </header>
+  <main>
+    <section class="no-print">
+      <p class="eyebrow">Cards</p>
+      <h1 id="heading">Print a card set</h1>
+      <p class="lede">Cards are numbered 1 to 40 and work for every class. Print a set once, laminate it, and reuse it all year. Each student keeps the same number in your class.</p>
+
+      <div class="card">
+        <div class="opts">
+          <label class="field">Size<select id="selSize"></select></label>
+          <div class="field" style="grid-column: span 2">Which cards
+            <div class="which">
+              <label class="check"><input type="radio" name="which" value="all" checked> All 40</label>
+              <label class="check"><input type="radio" name="which" value="list"> Only
+                <input type="text" id="inList" placeholder="e.g. 3, 17 or 1-28" aria-label="Card numbers"></label>
+            </div>
+          </div>
+          <label class="check"><input type="checkbox" id="chkBacks"> Print backs (two-sided)</label>
+          <label class="check"><input type="checkbox" id="chkGuides" checked> Cut guides</label>
+        </div>
+        <p class="callout bad hidden" id="err"></p>
+        <div class="row" style="margin-top:14px">
+          <button class="btn" id="btnPrint" type="button">Print</button>
+          <span class="muted" id="count"></span>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:16px">
+        <h2>Printing tips</h2>
+        <ul class="tips">
+          <li>Print at <strong>Actual size / 100%</strong> with margins set to <strong>None</strong>. Measure the 1-inch bar on the first sheet; if it isn't 1 inch, the printer scaled the page.</li>
+          <li>Use white paper or card stock, and laminate with <strong>matte</strong> film only. Glossy lamination glares and the scanner misses cards.</li>
+          <li id="tipBacks">With backs: print two-sided, <strong>flip on long edge</strong>. Every other page (outlined on screen) is a back.</li>
+          <li>To send to the copy room, choose <strong>Save as PDF</strong> as the printer.</li>
+        </ul>
+      </div>
+    </section>
+    <div id="sheets"></div>
+  </main>
+  <script type="module" src="src/app/cards-page.js"></script>
+</body>
+</html>

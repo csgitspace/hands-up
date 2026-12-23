@@ -1,10 +1,15 @@
 // Card artwork as SVG, sized in inches. Rendered in the browser and printed at 100%.
 //
-// Layout of one square card (side S):
+// Front of one square card (side S):
 //   - a letter band of width `band` on every edge: A top, B right, C bottom, D left, each letter's
 //     top pointing outward so it reads upright when that edge is held on top
 //   - inside the band, a white quiet zone of `quietZone` modules, then the QR symbol
 //   - card number in the top-left corner; a small wordmark in the bottom band
+//
+// Back (the side the student sees while holding the card up): the same letters on the same
+// physical edges, so the student's answer reads at the top on their side too. Seen from behind,
+// the front's right edge is on the left, so the back has A top, B left, C bottom, D right. Printed
+// two-sided with "flip on long edge", a centered card's back lands behind its front.
 
 import qrcode from '../../vendor/qrcode-generator/qrcode.mjs';
 import { makeCardPayload } from '../scan/payload.js';
@@ -59,6 +64,15 @@ function qrPath(payload, ec) {
   return { d, n };
 }
 
+/** An edge letter with outward-pointing triangles ("this edge up"), centered at (x, y). */
+function letterSvg(ch, x, y, rot, fs) {
+  return `<g data-letter="${ch}" transform="translate(${x} ${y}) rotate(${rot})">` +
+    `<text x="0" y="0" text-anchor="middle" dominant-baseline="central" font-size="${fs}" font-weight="800" fill="#000">${ch}</text>` +
+    `<path d="M${fs * 0.55} ${fs * 0.12} l${fs * 0.22} ${-fs * 0.3} l${fs * 0.22} ${fs * 0.3} z" fill="#000"/>` +
+    `<path d="M${-fs * 0.99} ${fs * 0.12} l${fs * 0.22} ${-fs * 0.3} l${fs * 0.22} ${fs * 0.3} z" fill="#000"/>` +
+    `</g>`;
+}
+
 /** SVG markup for one card, drawn in a coordinate system of inches with the origin at the card's top-left. */
 export function cardSvg(number, geo, { ec = 'Q', showNumber = true } = {}) {
   const { side, band, quietZone, moduleIn } = geo;
@@ -66,13 +80,7 @@ export function cardSvg(number, geo, { ec = 'Q', showNumber = true } = {}) {
   const qrOrigin = band + quietZone * moduleIn;
   const mid = side / 2;
   const fs = band * 0.72; // letter font size
-  const letter = (ch, x, y, rot) =>
-    `<g transform="translate(${x} ${y}) rotate(${rot})">` +
-    `<text x="0" y="0" text-anchor="middle" dominant-baseline="central" font-size="${fs}" font-weight="800" fill="#000">${ch}</text>` +
-    // small outward-pointing triangle beside the letter: "this edge up"
-    `<path d="M${fs * 0.55} ${fs * 0.12} l${fs * 0.22} ${-fs * 0.3} l${fs * 0.22} ${fs * 0.3} z" fill="#000"/>` +
-    `<path d="M${-fs * 0.99} ${fs * 0.12} l${fs * 0.22} ${-fs * 0.3} l${fs * 0.22} ${fs * 0.3} z" fill="#000"/>` +
-    `</g>`;
+  const letter = (ch, x, y, rot) => letterSvg(ch, x, y, rot, fs);
   const numSize = band * 0.62;
   const markSize = Math.max(0.09, band * 0.18);
   return (
@@ -89,5 +97,34 @@ export function cardSvg(number, geo, { ec = 'Q', showNumber = true } = {}) {
     `<text x="${band * 0.18}" y="${side - band / 2}" dominant-baseline="central" font-size="${markSize}" font-weight="700" fill="#636263">Hands Up · Roy-Hart</text>` +
     `</g>` +
     `<!-- ${n}x${n} modules -->`
+  );
+}
+
+/**
+ * SVG markup for the back of one card (same coordinate system as cardSvg): a big card number so
+ * students find their own card, the edge letters mirrored for the holder, and the logo.
+ */
+export function cardBackSvg(number, geo, { logoHref = '' } = {}) {
+  const { side, band } = geo;
+  const mid = side / 2;
+  const fs = band * 0.72;
+  const numSize = side * 0.3;
+  const small = Math.max(0.12, side * 0.028);
+  const logo = side * 0.13;
+  const markY = side - band - small * 0.5; // wordmark baseline, just inside the C band
+  const logoY = markY - small * 1.5 - logo;
+  return (
+    `<g font-family="Arial, Helvetica, sans-serif">` +
+    `<rect x="0" y="0" width="${side}" height="${side}" fill="#fff"/>` +
+    letterSvg('A', mid, band / 2, 0, fs) +
+    letterSvg('B', band / 2, mid, 270, fs) +
+    letterSvg('C', mid, side - band / 2, 180, fs) +
+    letterSvg('D', side - band / 2, mid, 90, fs) +
+    `<text x="${mid}" y="${mid - numSize * 0.62}" text-anchor="middle" font-size="${small * 1.2}" font-weight="700" fill="#636263" letter-spacing="0.08em">CARD</text>` +
+    `<text x="${mid}" y="${mid}" text-anchor="middle" dominant-baseline="central" font-size="${numSize}" font-weight="900" fill="#2b1d47">${number}</text>` +
+    `<text x="${mid}" y="${mid + numSize * 0.62}" text-anchor="middle" font-size="${small}" fill="#636263">Turn the card so your answer is on top.</text>` +
+    (logoHref ? `<image href="${logoHref}" x="${mid - logo / 2}" y="${logoY}" width="${logo}" height="${logo}"/>` : '') +
+    `<text x="${mid}" y="${markY}" text-anchor="middle" font-size="${small}" font-weight="800" fill="#4a2f78">Hands Up · Roy-Hart</text>` +
+    `</g>`
   );
 }

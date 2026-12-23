@@ -1,6 +1,8 @@
-// Phase 0 test-card printer.
+// Phase 0 test-card printer: like the real card printer (cards.html), plus error-correction and
+// quiet-zone options and the expected reading distance for each size.
 
-import { LAYOUTS, cardGeometry, cardSvg, maxDistanceFt } from '../cards/card-svg.js';
+import { LAYOUTS, cardGeometry, maxDistanceFt } from '../cards/card-svg.js';
+import { buildSheets } from '../cards/sheets.js';
 import { CARD_MIN, CARD_MAX } from '../scan/payload.js';
 
 const $ = (id) => document.getElementById(id);
@@ -16,17 +18,6 @@ try {
 
 const fmt = (x, d = 2) => x.toFixed(d);
 
-function cropMarks(x, y, s) {
-  const L = 0.18; // crop mark length, drawn outside the card
-  const g = 0.06; // gap from the card edge
-  let p = '';
-  for (const [cx, cy, dx, dy] of [[x, y, -1, -1], [x + s, y, 1, -1], [x, y + s, -1, 1], [x + s, y + s, 1, 1]]) {
-    p += `M${cx + dx * g} ${cy}h${dx * L}M${cx} ${cy + dy * g}v${dy * L}`;
-  }
-  return `<path d="${p}" stroke="#000" stroke-width="0.01" fill="none"/>` +
-    `<rect x="${x}" y="${y}" width="${s}" height="${s}" fill="none" stroke="#bbb" stroke-width="0.008" stroke-dasharray="0.08 0.08"/>`;
-}
-
 function render() {
   const layoutKey = $('selLayout').value;
   const ec = $('selEc').value;
@@ -39,9 +30,7 @@ function render() {
   } catch { /* not remembered */ }
 
   const geo = cardGeometry(layoutKey, qz);
-  const { paper } = geo;
-  $('pageSize').textContent = `@page { size: ${paper.css}; margin: 0; }`;
-
+  $('pageSize').textContent = `@page { size: ${geo.paper.css}; margin: 0; }`;
   const d1080 = maxDistanceFt(geo.qrIn, { hPixels: 1920 });
   const d4k = maxDistanceFt(geo.qrIn, { hPixels: 3840 });
   $('geo').innerHTML = [
@@ -56,36 +45,9 @@ function render() {
 
   const numbers = [];
   for (let n = from; n <= to; n++) numbers.push(n);
-  const perSheet = geo.cells.length;
-  const sheets = [];
-  for (let i = 0; i < numbers.length; i += perSheet) {
-    const group = numbers.slice(i, i + perSheet);
-    let body = '';
-    group.forEach((n, j) => {
-      const { x, y } = geo.cells[j];
-      body += `<g transform="translate(${x} ${y})">${cardSvg(n, geo, { ec })}</g>`;
-      if (guides) body += cropMarks(x, y, geo.side);
-    });
-    if (perSheet === 2 && guides) body += `<path d="M0 ${paper.h / 2}h${paper.w}" stroke="#bbb" stroke-width="0.008" stroke-dasharray="0.08 0.08"/>`;
-    // 1-inch calibration bar to check the printer did not scale the page. Standard sheets have no
-    // room below the second card, so there the bar and label go in the left margin instead.
-    const label = `${LAYOUTS[layoutKey].label} · EC ${ec} · QZ ${qz}`;
-    const sideMargin = geo.cells[0].x >= 1.4;
-    const by = sideMargin ? paper.h - 0.7 : paper.h - 0.45;
-    body += `<g font-family="Arial, sans-serif" font-size="0.1" fill="#636263">` +
-      `<path d="M0.35 ${by}h1M0.35 ${by - 0.06}v0.12M1.35 ${by - 0.06}v0.12" stroke="#000" stroke-width="0.012" fill="none"/>` +
-      (sideMargin
-        ? `<text x="0.85" y="${by + 0.2}" text-anchor="middle">1 in</text>` +
-          `<text transform="translate(0.6 ${paper.h / 2}) rotate(-90)" text-anchor="middle">${label}</text>`
-        : `<text x="1.45" y="${by}" dominant-baseline="central">1 in · ${label}</text>`) +
-      `</g>`;
-    sheets.push(
-      `<div class="sheet" style="width:${paper.w}in;height:${paper.h}in">` +
-      `<svg xmlns="http://www.w3.org/2000/svg" width="${paper.w}in" height="${paper.h}in" viewBox="0 0 ${paper.w} ${paper.h}">${body}</svg></div>`,
-    );
-  }
-  $('sheets').innerHTML = sheets.join('');
-  $('count').textContent = `${numbers.length} cards on ${sheets.length} ${paper.label} sheet${sheets.length === 1 ? '' : 's'}`;
+  const out = buildSheets({ layoutKey, numbers, ec, quietZone: qz, guides, label: `${LAYOUTS[layoutKey].label} · EC ${ec} · QZ ${qz}` });
+  $('sheets').innerHTML = out.pages.join('');
+  $('count').textContent = `${numbers.length} cards on ${out.sheets} ${geo.paper.label} sheet${out.sheets === 1 ? '' : 's'}`;
 }
 
 for (const id of ['selLayout', 'selEc', 'selQz', 'inFrom', 'inTo', 'chkGuides']) $(id).addEventListener('change', render);
