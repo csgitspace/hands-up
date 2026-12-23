@@ -101,3 +101,77 @@ function adminRosterCheck_(teacher, msg) {
   if (!str_(msg.email)) throw apiError_('BAD_REQUEST', 'Enter a staff email.');
   return { ok: true, report: rosterCheck_(msg.email) };
 }
+
+/* ============ end-of-year retention ============ */
+// Decision (2026-12-21): purge per-student response detail at the end of each school year and keep
+// session summaries. A purge, for a past school year only: removes each session's per-student
+// answer strings from its summary (per-question counts stay, so trends and item analysis survive),
+// clears that year's Responses spreadsheet, and records the purge in Config.
+
+function sessionYear_(row) {
+  return row.startedAt ? schoolYear_(new Date(row.startedAt)) : '';
+}
+
+function retentionStatus_(teacher) {
+  requireAdmin_(teacher);
+  var current = schoolYear_();
+  var years = {};
+  var ensure = function (y) { return years[y] || (years[y] = { year: y, sessions: 0, withStudentDetail: 0, responseRows: 0, purgedAt: '' }); };
+  readTable_('Sessions').forEach(function (r) {
+    var y = sessionYear_(r);
+    if (!y) return;
+    var e = ensure(y);
+    e.sessions++;
+    var sum = parseSummary_(r);
+    if (sum && sum.students && Object.keys(sum.students).length) e.withStudentDetail++;
+  });
+  readTable_('Config').forEach(function (c) {
+    var m = /^responsesSheet:(.+)$/.exec(c.key);
+    if (m) {
+      try { ensure(m[1]).responseRows = Math.max(0, spreadsheet_(c.value).getSheetByName('Responses').getLastRow() - 1); } catch (e) { /* missing file */ }
+    }
+    var p = /^purged:(.+)$/.exec(c.key);
+    if (p) ensure(p[1]).purgedAt = c.value;
+  });
+  return {
+    ok: true,
+    currentYear: current,
+    years: Object.keys(years).sort().reverse().map(function (y) { var e = years[y]; e.current = y === current; return e; }),
+  };
+}
+
+function retentionPurge_(teacher, msg) {
+  requireAdmin_(teacher);
+  var year = str_(msg.year);
+  if (!/^\d{4}-\d{2}$/.test(year)) throw apiError_('BAD_REQUEST', 'Choose a school year.');
+  if (year >= schoolYear_()) throw apiError_('BAD_REQUEST', 'Only a past school year can be purged.');
+  if (str_(msg.confirm) !== 'DELETE ' + year) throw apiError_('BAD_REQUEST', 'Type DELETE ' + year + ' to confirm.');
+  return withLock_(function () {
+    // Sessions: strip per-student detail, one column write.
+    var sh = sheet_('Sessions');
+    var col = TABLES.Sessions.indexOf('summaryJSON') + 1;
+    var rows = readTable_('Sessions');
+    var sessions = 0;
+    var column = rows.map(function (r) {
+      if (sessionYear_(r) !== year) return [r.summaryJSON];
+      var sum = parseSummary_(r);
+      if (!sum || !sum.students || !Object.keys(sum.students).length) return [r.summaryJSON];
+      sum.students = {};
+      sum.purged = nowIso_();
+      sessions++;
+      return [JSON.stringify(sum)];
+    });
+    if (column.length) sh.getRange(2, col, column.length, 1).setNumberFormat('@').setValues(column);
+
+    // Responses: clear that year's spreadsheet below the header.
+    var cleared = 0;
+    var id = getConfig_('responsesSheet:' + year);
+    if (id) {
+      var rs = spreadsheet_(id).getSheetByName('Responses');
+      var last = rs.getLastRow();
+      if (last > 1) { rs.deleteRows(2, last - 1); cleared = last - 1; }
+    }
+    setConfig_('purged:' + year, nowIso_());
+    return { ok: true, year: year, sessions: sessions, responseRows: cleared };
+  });
+}

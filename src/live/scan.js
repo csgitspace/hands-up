@@ -13,9 +13,13 @@ import { frameToCanvas, drawCard, COLORS } from '../scan/overlay.js';
 import { unlockAudio, beep, flash, keepAwake, cameraErrorMessage } from '../scan/feedback.js';
 import { SessionSync } from './sync.js';
 import { joinCodeFrom } from './qr.js';
+import { openHelp, bindHelp } from '../ui/help.js';
+import { friendlyError } from '../ui/errors.js';
 
 const $ = (id) => document.getElementById(id);
 const JOIN_KEY = 'handsup.scan.session';
+const QUEUE_KEY = 'handsup.scan.queue';
+const HELP_SEEN_KEY = 'handsup.scan.helpSeen';
 const FLUSH_MS = 800;
 const HEARTBEAT_MS = 10000;
 const FATAL = new Set(['FORBIDDEN', 'SESSION_NOT_FOUND', 'SESSION_ENDED', 'VERSION_MISMATCH']);
@@ -82,7 +86,7 @@ function stopCamera() {
 }
 
 // ---------- joining ----------
-function showJoin(message = '') {
+function showJoin(message = '', { reload = false } = {}) {
   mode = 'idle';
   if (sync) sync.stop();
   sync = null;
@@ -95,6 +99,7 @@ function showJoin(message = '') {
   $('joinMode').classList.add('hidden');
   $('joinScreen').classList.remove('hidden');
   $('joinError').textContent = message;
+  $('btnReload').classList.toggle('hidden', !reload);
 }
 
 async function join(code) {
@@ -130,18 +135,30 @@ async function goLive() {
     sessionId: joined.sessionId,
     credentials: { deviceToken: joined.deviceToken },
     onView,
-    onConnection: (ok) => { online = ok; renderStatus(); },
-    onFatal: (err) => leave(err.message),
+    onConnection: (ok) => { online = ok; renderStatus(); if (ok) flush(); },
+    onFatal: fatal,
   });
   sync.start();
+  if (!store.get(HELP_SEEN_KEY)) {
+    store.set(HELP_SEEN_KEY, 1);
+    openHelp('scanner'); // first time on this device: how to sweep
+  }
   await startCamera();
 }
 
-function leave(message) {
+function leave(message, opts) {
   store.set(JOIN_KEY, null);
+  store.set(QUEUE_KEY, null);
   joined = null;
   queue.clear();
-  showJoin(message);
+  showJoin(message, opts);
+}
+
+/** The session or this device's access is gone (or the app was updated): back to the join screen. */
+function fatal(err) {
+  const f = friendlyError(err);
+  if (err.code === 'VERSION_MISMATCH') showJoin(`${f.title}. ${f.message}`, { reload: true }); // keep the session for after the reload
+  else leave(err.code === 'SESSION_ENDED' || err.code === 'SESSION_NOT_FOUND' ? `${f.title}. ${f.message}` : err.message);
 }
 
 // ---------- session state ----------
@@ -152,12 +169,27 @@ function resetQuestion(key) {
   queue.clear();
 }
 
+/** Keep unsent answers on the iPad, so a reload or a dead battery mid-question doesn't lose them. */
+function saveQueue() {
+  store.set(QUEUE_KEY, joined && queue.size ? { sessionId: joined.sessionId, qKey, items: [...queue.values()] } : null);
+}
+
 function onView(v) {
   if (v.status === 'ended') {
     leave('The session has ended. Join the next one with its code.');
     return;
   }
-  if (v.qKey !== qKey) resetQuestion(v.qKey);
+  if (v.qKey !== qKey) {
+    const saved = store.get(QUEUE_KEY);
+    resetQuestion(v.qKey);
+    if (saved && joined && saved.sessionId === joined.sessionId && saved.qKey === v.qKey) {
+      for (const item of saved.items) {
+        queue.set(item.card, item);
+        mine.set(item.card, item.answer);
+      }
+    }
+    saveQueue();
+  }
   view = v;
   render();
 }
@@ -189,6 +221,7 @@ function render() {
   step.textContent = labels[v.status] || 'Next';
   step.disabled = (v.status === 'lobby' && !v.qCount) || (v.status === 'revealed' && v.isLast);
   $('btnReveal').classList.toggle('hidden', v.status !== 'question_open');
+  $('btnReopen').classList.toggle('hidden', v.status !== 'question_closed' && v.status !== 'revealed');
 
   const chips = $('chips');
   if (chips.dataset.cards !== v.cards.join(',')) {
@@ -257,6 +290,7 @@ function onResult(res) {
       const isNew = !mine.has(card) && !view.answeredCards.includes(card);
       mine.set(card, change.answer);
       queue.set(card, { card, answer: change.answer, t: Date.now() - (performance.now() - res.frameTime) });
+      saveQueue();
       if (isNew) {
         beep();
         flash($('flash'));
@@ -305,11 +339,12 @@ async function flush() {
     });
     lastSentAt = Date.now();
     batch.forEach((o) => { if (queue.get(o.card) === o) queue.delete(o.card); });
+    saveQueue();
     if (!online) { online = true; render(); }
     if (sync && (r.qKey !== qKey || r.v > sync.v)) sync.pollNow();
   } catch (err) {
     if (FATAL.has(err.code)) {
-      leave(err.message);
+      fatal(err);
       return;
     }
     online = false;
@@ -337,6 +372,9 @@ $('btnScanCode').addEventListener('click', lookForJoinCode);
 $('btnTypeCode').addEventListener('click', () => showJoin(''));
 $('btnStep').addEventListener('click', () => remote('next'));
 $('btnReveal').addEventListener('click', () => remote('reveal'));
+$('btnReopen').addEventListener('click', () => remote('reopen'));
+window.addEventListener('online', () => flush());
+bindHelp('scanner');
 document.addEventListener('pointerdown', unlockAudio, { once: true });
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible' || mode !== 'live') return;

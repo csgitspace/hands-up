@@ -2,7 +2,7 @@
 
 **by Roy-Hart.** A card-based classroom response system for Royalton-Hartland CSD. Students hold up a printed card turned so their answer (A–D) is on top. The teacher sweeps the room with an iPad, and results show up live. Students need no device and no login.
 
-**Status: Phases 1-3 built (session loop, cards, imports and reports). Next: Phase 4, hardening.**
+**Status: Phases 1-4 built (session loop, cards, imports and reports, hardening). Next: Phase 5, load test and pilot.**
 - Plan: [docs/Hands-Up-Handoff.md](docs/Hands-Up-Handoff.md)
 - Decisions since the plan: [docs/decisions.md](docs/decisions.md)
 - Setup and deployment: [docs/setup.md](docs/setup.md)
@@ -34,6 +34,7 @@ join.html             join-code landing page (QR links open here)
 cards.html            card printer: full set or reprints, optional backs (no sign-in; cards carry no student data)
 src/app/              teacher app views, including reports (report-view), admin overview, charts and CSV export
 src/live/             control, present and scanner pages; SessionSync polling; join QR codes
+src/ui/               shared styles, help topics (help.js) and plain-language error screens (errors.js)
 src/scan/             camera, decoder worker, orientation math, stability rule, card payloads, overlay
 src/sets/parse.js     paste-in question format
 src/cards/            card artwork (fronts and backs, SVG printed at 100%) and print-sheet layout

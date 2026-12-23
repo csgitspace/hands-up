@@ -4,6 +4,7 @@
 import { LAYOUTS } from '../cards/card-svg.js';
 import { buildSheets, parseCardList, compressNumbers } from '../cards/sheets.js';
 import { CARD_MAX } from '../scan/payload.js';
+import { bindHelp } from '../ui/help.js';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'handsup.cards';
@@ -61,4 +62,5 @@ document.querySelectorAll('input[name=which]').forEach((r) => r.addEventListener
 $('inList').addEventListener('input', () => { document.querySelector('input[name=which][value=list]').checked = true; render(); });
 for (const id of ['selSize', 'chkBacks', 'chkGuides']) $(id).addEventListener('change', render);
 $('btnPrint').addEventListener('click', () => window.print());
+bindHelp('cards');
 render();

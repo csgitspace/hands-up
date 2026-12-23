@@ -88,6 +88,7 @@ function sessionReport_(row, summary, students, meta, questionText) {
     totals: totals,
     questions: qs,
     students: studentRows,
+    purged: summary.purged || '',
   };
 }
 
@@ -131,8 +132,16 @@ function getSessionResponses_(teacher, msg) {
   var first = Math.min.apply(null, hits);
   var lastHit = Math.max.apply(null, hits);
   var names = studentsByKey_(row.classId);
-  var rows = sh.getRange(first, 1, lastHit - first + 1, RESPONSES_COLUMNS.length).getValues()
+  // A reopened question is saved again; keep each student's latest answer per question.
+  var latest = {};
+  sh.getRange(first, 1, lastHit - first + 1, RESPONSES_COLUMNS.length).getValues()
     .filter(function (r) { return String(r[0]) === row.sessionId; })
+    .forEach(function (r) {
+      var k = String(r[1]) + '|' + String(r[2]);
+      if (!latest[k] || String(r[7]) >= String(latest[k][7])) latest[k] = r;
+    });
+  var rows = Object.keys(latest).map(function (k) { return latest[k]; })
+    .sort(function (a, b) { return (qNumber[String(a[1])] || 0) - (qNumber[String(b[1])] || 0) || Number(a[2]) - Number(b[2]); })
     .map(function (r) {
       var who = names[String(r[3])] || { name: '' };
       return { question: qNumber[String(r[1])] || '', questionId: String(r[1]), card: String(r[2]), student: who.name, answer: String(r[4]), correct: String(r[5]), firstSeenAt: String(r[6]), finalAt: String(r[7]) };

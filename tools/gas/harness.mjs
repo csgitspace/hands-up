@@ -182,6 +182,7 @@ export function createGas({ properties = {}, fetch } = {}) {
       getScriptProperties: () => ({
         getProperty: (k) => (k in props ? props[k] : null),
         setProperty(k, v) { props[k] = String(v); return this; },
+        setProperties(values) { for (const [k, v] of Object.entries(values)) props[k] = String(v); return this; },
         deleteProperty(k) { delete props[k]; return this; },
         getProperties: () => ({ ...props }),
       }),

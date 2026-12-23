@@ -11,9 +11,11 @@
   <link rel="stylesheet" href="src/ui/app.css">
 </head>
 <body>
+  <a class="skip-link" href="#view">Skip to content</a>
   <header class="app-header">
     <a class="home" href="#/"><img src="assets/roy-hart-logo.png" alt="Roy-Hart logo"><div><div class="wordmark">Hands Up</div><div class="by">by Roy-Hart</div></div></a>
     <div class="spacer"></div>
+    <button class="btn small secondary help" type="button" data-help aria-label="Help" style="margin-right:10px">Help</button>
     <div class="who hidden" id="who"><a class="btn small secondary hidden" id="adminLink" href="#/admin">Admin</a><span>Signed in as <strong id="whoName"></strong></span><button class="btn small secondary" id="btnSignOut" type="button">Sign out</button></div>
   </header>
   <main id="view"><p class="muted">Loading…</p></main>

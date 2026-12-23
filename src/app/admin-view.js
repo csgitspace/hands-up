@@ -2,7 +2,7 @@
 // Aggregates only: the server never sends student names here.
 
 import { teacherApi } from '../auth.js';
-import { esc, busy, fmtWhen, plural } from './ui.js';
+import { esc, busy, fmtWhen, plural, openDialog, toast } from './ui.js';
 import { columns } from './charts.js';
 
 const pct = (v) => (v === null || v === undefined ? '–' : `${Math.round(v)}%`);
@@ -64,6 +64,12 @@ export async function renderAdmin(el) {
     </section>
 
     <section class="card" style="margin-top:18px">
+      <h2>End of school year</h2>
+      <p class="muted" style="margin-top:0">District policy: remove each student's individual answers after the school year ends, and keep the summaries. Clearing a past year keeps every session's class and per-question results, so trends and reports still work, but removes the student grids and the raw responses. This can't be undone.</p>
+      <div id="retention"><p class="muted">Loading…</p></div>
+    </section>
+
+    <section class="card" style="margin-top:18px">
       <h2>Recent errors</h2>
       ${r.errors.length ? `<div style="overflow-x:auto"><table class="data">
         <thead><tr><th>When</th><th>Action</th><th>Who</th><th>Message</th></tr></thead>
@@ -102,4 +108,46 @@ export async function renderAdmin(el) {
   }, 'Checking…');
   check.addEventListener('click', run);
   el.querySelector('#inRosterEmail').addEventListener('keydown', (e) => { if (e.key === 'Enter') run(); });
+  loadRetention(el.querySelector('#retention'));
+}
+
+async function loadRetention(box) {
+  let r;
+  try {
+    r = await teacherApi('retentionStatus');
+  } catch (err) {
+    box.innerHTML = `<p class="callout bad">${esc(err.message)}</p>`;
+    return;
+  }
+  if (!r.years.length) {
+    box.innerHTML = '<p class="empty">No sessions yet.</p>';
+    return;
+  }
+  box.innerHTML = `<div style="overflow-x:auto"><table class="data">
+    <thead><tr><th>School year</th><th class="num">Sessions</th><th class="num">With student answers</th><th class="num">Saved responses</th><th></th></tr></thead>
+    <tbody>${r.years.map((y) => `<tr><td><strong>${esc(y.year)}</strong></td><td class="num">${y.sessions}</td><td class="num">${y.withStudentDetail}</td><td class="num">${y.responseRows}</td>
+      <td>${y.current ? '<span class="chip">Current year</span>'
+        : y.purgedAt && !y.withStudentDetail && !y.responseRows ? `<span class="chip ok">Cleared ${esc(fmtWhen(y.purgedAt))}</span>`
+        : `<button class="btn small danger" type="button" data-purge="${esc(y.year)}">Clear student answers…</button>`}</td></tr>`).join('')}</tbody>
+  </table></div>`;
+  box.querySelectorAll('[data-purge]').forEach((b) => b.addEventListener('click', () => purgeDialog(b.dataset.purge, () => loadRetention(box))));
+}
+
+function purgeDialog(year, done) {
+  const phrase = `DELETE ${year}`;
+  const d = openDialog(`<h2>Clear ${esc(year)} student answers</h2>
+    <p>This removes every student's individual answers from the ${esc(year)} school year: the student grids in reports and the saved responses spreadsheet. Class and per-question results stay.</p>
+    <p class="callout bad">This can't be undone.</p>
+    <label class="field">Type <strong>${esc(phrase)}</strong> to confirm<input id="inPhrase" autocomplete="off"></label>
+    <div class="dlg-actions"><button class="btn secondary" data-close type="button">Cancel</button><button class="btn danger" id="btnPurge" type="button" disabled>Clear student answers</button></div>`);
+  const input = d.querySelector('#inPhrase');
+  const go = d.querySelector('#btnPurge');
+  input.addEventListener('input', () => { go.disabled = input.value.trim() !== phrase; });
+  go.addEventListener('click', () => busy(go, async () => {
+    const r = await teacherApi('retentionPurge', { year, confirm: input.value.trim() });
+    d.close();
+    toast(`Cleared ${year}: student answers removed from ${plural(r.sessions, 'session')} and ${plural(r.responseRows, 'saved response')}.`, 'ok');
+    done();
+  }, 'Clearing…'));
+  input.focus();
 }

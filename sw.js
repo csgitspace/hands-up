@@ -2,7 +2,7 @@
 // fallback so the iPad scanner still opens if school Wi-Fi drops. Only same-origin GETs are
 // handled; API calls to Apps Script are never cached.
 
-const CACHE = 'hands-up-v2';
+const CACHE = 'hands-up-v3';
 
 // Everything the scanners need to start offline. tests/sw.test.js checks these paths exist and
 // that every module the scanner pages import is listed.
@@ -12,6 +12,8 @@ const PRECACHE = [
   'src/live/scan.js',
   'src/live/sync.js',
   'src/live/qr.js',
+  'src/ui/help.js',
+  'src/ui/errors.js',
   'src/api.js',
   'src/config.js',
   'vendor/qrcode-generator/qrcode.mjs',

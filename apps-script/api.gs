@@ -49,6 +49,8 @@ function routes_() {
     classReport: { auth: 'teacher', fn: classReport_ },
     adminOverview: { auth: 'teacher', fn: adminOverview_ },
     adminRosterCheck: { auth: 'teacher', fn: adminRosterCheck_ },
+    retentionStatus: { auth: 'teacher', fn: retentionStatus_ },
+    retentionPurge: { auth: 'teacher', fn: retentionPurge_ },
 
     // Phase 0 diagnostics (spike/roundtrip.html)
     spikeObserve: { auth: 'public', fn: spikeObserve_ },

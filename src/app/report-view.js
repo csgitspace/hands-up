@@ -30,9 +30,10 @@ export async function renderReport(el, sessionId) {
       <h1>${esc(s.className || 'Class')}</h1>
       <p class="sub">${esc(s.setTitle)} · ${esc(date)} · ${esc(new Date(s.startedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }))}${duration(s.startedAt, s.endedAt) ? ` · ${duration(s.startedAt, s.endedAt)}` : ''}</p>
     </div>
+    ${r.purged ? `<div class="callout" style="margin-top:14px">Student-level answers for this session were removed at the end of the school year, under the district's retention policy. The class and per-question results are kept.</div>` : ''}
     <div class="row no-print" style="margin:14px 0 18px">
-      <button class="btn" id="btnCsvWide" type="button">Download CSV (one row per student)</button>
-      <button class="btn secondary" id="btnCsvLong" type="button">Download CSV (every response)</button>
+      ${r.purged ? '' : `<button class="btn" id="btnCsvWide" type="button">Download CSV (one row per student)</button>
+      <button class="btn secondary" id="btnCsvLong" type="button">Download CSV (every answer)</button>`}
       <button class="btn secondary" id="btnPrint" type="button">Print</button>
     </div>
 
@@ -57,7 +58,7 @@ export async function renderReport(el, sessionId) {
       </div></li>`).join('')}</ol>
     </section>` : ''}
 
-    <section class="card" style="margin-top:18px">
+    ${r.purged ? '' : `<section class="card" style="margin-top:18px">
       <div class="card-head"><h2>Students</h2>
         <span class="grid-legend"><span class="gl right">B<span aria-hidden="true">✓</span></span> correct <span class="gl wrong">C<span aria-hidden="true">✗</span></span> incorrect <span class="gl">–</span> no answer</span></div>
       <div style="overflow-x:auto"><table class="data grid-table">
@@ -72,7 +73,7 @@ export async function renderReport(el, sessionId) {
           }).join('')}
           <td class="num"><strong>${st.judged ? `${st.right}/${st.judged}` : '–'}</strong></td></tr>`).join('')}</tbody>
       </table></div>
-    </section>
+    </section>`}
 
     <section class="card" style="margin-top:18px">
       <h2>Question details</h2>
@@ -96,7 +97,7 @@ export async function renderReport(el, sessionId) {
   })));
 
   const slug = fileSlug(s.className || 'class', s.startedAt.slice(0, 10));
-  el.querySelector('#btnCsvWide').addEventListener('click', () => {
+  if (!r.purged) el.querySelector('#btnCsvWide').addEventListener('click', () => {
     const head = ['Card', 'Student', ...r.questions.map((q) => `Q${q.n}`), 'Correct', 'Answered', 'Score %'];
     const key = ['', 'Answer key', ...r.questions.map((q) => q.correct || ''), '', '', ''];
     const text = ['', 'Question', ...r.questions.map((q) => q.text), '', '', ''];
@@ -104,7 +105,7 @@ export async function renderReport(el, sessionId) {
     downloadCsv(`${slug}-by-student.csv`, [head, text, key, ...rows]);
   });
   const long = el.querySelector('#btnCsvLong');
-  long.addEventListener('click', () => busy(long, async () => {
+  if (long) long.addEventListener('click', () => busy(long, async () => {
     const { rows } = await teacherApi('getSessionResponses', { sessionId });
     downloadCsv(`${slug}-responses.csv`, [
       ['Question', 'Question ID', 'Card', 'Student', 'Answer', 'Correct', 'First seen', 'Final answer at'],

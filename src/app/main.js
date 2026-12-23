@@ -6,9 +6,11 @@ import { renderClass } from './class-view.js';
 import { renderSet } from './set-view.js';
 import { renderReport } from './report-view.js';
 import { renderAdmin } from './admin-view.js';
-import { esc } from './ui.js';
+import { bindHelp } from '../ui/help.js';
+import { errorPanel } from '../ui/errors.js';
 
 const view = document.getElementById('view');
+let helpTopic = 'home';
 
 function showWho(t) {
   document.getElementById('who').classList.toggle('hidden', !t);
@@ -44,6 +46,7 @@ async function route() {
     return;
   }
   const [page, id] = location.hash.replace(/^#\/?/, '').split('/');
+  helpTopic = { class: 'class', set: 'set', report: 'report', admin: 'admin' }[page] || 'home';
   window.scrollTo(0, 0);
   try {
     if (page === 'class' && id) await renderClass(view, id);
@@ -56,7 +59,7 @@ async function route() {
       route();
       return;
     }
-    view.innerHTML = `<div class="callout bad">${esc(err.message)}</div><p><a href="#/">Back to home</a></p>`;
+    view.innerHTML = errorPanel(err, { home: '#/' });
   }
 }
 
@@ -66,4 +69,5 @@ document.getElementById('btnSignOut').addEventListener('click', () => {
   route();
 });
 window.addEventListener('hashchange', route);
+bindHelp(() => helpTopic);
 route();

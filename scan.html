@@ -78,8 +78,10 @@
     </div>
     <div class="progress" aria-live="polite"><span id="answered">0</span><small> / <span id="total">0</span></small></div>
     <div class="remote">
+      <button class="btn ghost hidden" id="btnReopen" type="button">Reopen</button>
       <button class="btn ghost hidden" id="btnReveal" type="button">Reveal now</button>
       <button class="btn step" id="btnStep" type="button">Start</button>
+      <button class="btn ghost help" type="button" data-help="scanner" aria-label="Help">?</button>
     </div>
   </header>
 
@@ -94,7 +96,9 @@
     <p class="hint">Enter the 4-letter code shown on the teacher's screen.</p>
     <input class="code-in" id="inCode" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" aria-label="Join code">
     <div><button class="btn" id="btnJoin" type="button">Join</button><button class="btn secondary" id="btnScanCode" type="button">Scan the code</button></div>
-    <p class="error" id="joinError"></p>
+    <p class="error" id="joinError" role="alert"></p>
+    <button class="btn hidden" id="btnReload" type="button" onclick="location.reload()">Reload</button>
+    <button class="btn secondary" type="button" data-help="scanner">How the scanner works</button>
     <p class="hint">Tip: add this page to the Home Screen (Share → Add to Home Screen) so it opens full screen.</p>
   </section>
 

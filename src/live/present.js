@@ -4,6 +4,7 @@
 import { call } from '../api.js';
 import { SessionSync } from './sync.js';
 import { qrSvg, joinUrl } from './qr.js';
+import { friendlyError } from '../ui/errors.js';
 
 const $ = (id) => document.getElementById(id);
 const stage = $('stage');
@@ -100,7 +101,12 @@ function start(sessionId, deviceToken) {
     credentials: { deviceToken },
     onView: render,
     onConnection: (ok) => { online = ok; if (sync && sync.view) render(sync.view); },
-    onFatal: (err) => showJoin(err.message),
+    onFatal: (err) => {
+      const f = friendlyError(err);
+      if (err.code !== 'VERSION_MISMATCH') { showJoin(`${f.title}. ${f.message}`); return; }
+      // Keep the session in the address bar: reloading picks up the new version and carries on.
+      stage.innerHTML = `<div class="center"><h1>${f.title}</h1><p>${f.message}</p><p><button class="btn" type="button" style="font-size:32px;min-height:80px;padding:0 48px" onclick="location.reload()">Reload</button></p></div>`;
+    },
   });
   sync.start();
 }

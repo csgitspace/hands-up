@@ -8,7 +8,7 @@
  * Roles (privacy rules, handoff section 6):
  *   control  the teacher who started it (teacher token): sees names, answers, the correct answer
  *   scan     scanners joined by code (device token): send observations and act as a remote
- *            (next/close/reveal); never receive names or the correct answer
+ *            (next/close/reveal/reopen); never receive names or the correct answer
  *   present  the classroom panel (device token): anonymous counts only; the correct answer and the
  *            answer distribution only after reveal
  *
@@ -21,7 +21,7 @@
 var SESSION_TTL_S = 21600;
 var GRACE_MS = 1500;
 var JOIN_ALPHABET = 'BCDFGHJKLMNPQRSTVWXZ'; // no vowels: no accidental words; no I/O to misread
-var REMOTE_COMMANDS = { next: true, close: true, reveal: true };
+var REMOTE_COMMANDS = { next: true, close: true, reveal: true, reopen: true };
 
 /* ============ pure state machine (unit tested) ============ */
 
@@ -49,13 +49,19 @@ function counts_(answers) {
   return c;
 }
 
-/** Freeze the current question into history and queue its responses for Sheets (once). */
+/**
+ * Freeze the current question into history and queue its responses for Sheets (once). A reopened
+ * question replaces its own history entry instead of adding a second one.
+ */
 function recordCurrent_(s, persist) {
   if (!s.current || s.persisted) return;
   var ans = [];
   for (var i = 0; i < MAX_CARDS; i++) ans.push('-');
   Object.keys(s.answers).forEach(function (card) { ans[Number(card) - 1] = s.answers[card].a; });
-  s.history.push({ id: s.current.id, index: s.current.index, quick: !!s.current.quick, correct: s.current.correct || '', ans: ans.join('') });
+  var entry = { id: s.current.id, index: s.current.index, quick: !!s.current.quick, correct: s.current.correct || '', ans: ans.join('') };
+  if (typeof s.historySlot === 'number') s.history[s.historySlot] = entry;
+  else s.history.push(entry);
+  s.historySlot = null;
   persist.push({ question: JSON.parse(JSON.stringify(s.current)), answers: JSON.parse(JSON.stringify(s.answers)) });
   s.persisted = true;
 }
@@ -77,11 +83,12 @@ function openQuestion_(s, q, now, persist) {
   s.openedAt = now;
   s.closedAt = 0;
   s.persisted = false;
+  s.historySlot = null;
 }
 
 /**
  * Apply a command. Mutates s. Returns {changed, persist: [records for Sheets], ended, note}.
- * Commands: next, open {index}, quick, close, reveal {correct?}, end.
+ * Commands: next, open {index}, quick, close, reveal {correct?}, reopen, end.
  */
 function sessionCommand_(s, role, cmd, args, now) {
   args = args || {};
@@ -128,6 +135,17 @@ function sessionCommand_(s, role, cmd, args, now) {
       if (s.current.quick && /^[ABCD]$/.test(str_(args.correct))) s.current.correct = str_(args.correct);
       s.status = 'revealed';
       if (now - s.closedAt >= GRACE_MS) recordCurrent_(s, out.persist); // else when the session moves on
+      out.changed = true;
+      break;
+    case 'reopen':
+      // Closed or revealed by mistake, or a few students still need to answer: answers are kept.
+      if (!s.current || (s.status !== 'question_closed' && s.status !== 'revealed')) break;
+      if (s.persisted) {
+        s.historySlot = s.history.length - 1;
+        s.persisted = false;
+      }
+      s.status = 'question_open';
+      s.closedAt = 0;
       out.changed = true;
       break;
     case 'end':
@@ -261,12 +279,105 @@ function sessionSummary_(s) {
   };
 }
 
+/* ============ durable checkpoints ============ */
+// CacheService can evict a live session, and its 6-hour lifetime can run out, in the middle of a
+// class. So every command also writes a compact checkpoint to Script Properties (which last), and
+// if the cache copy is gone, the next request rebuilds the session from it plus the set and the
+// roster. Only answers to a question that is still open can be lost. Checkpoints are split into
+// chunks (a property value holds at most 9 KB), removed when a session ends, and a checkpoint
+// older than CHECKPOINT_MAX_AGE_MS is finished off as an ended session instead of resumed.
+
+var CHECKPOINT_MAX_AGE_MS = 12 * 3600 * 1000;
+var CHECKPOINT_CHUNK = 2500; // characters; even 3-byte characters stay under 9 KB per value
+var CHECKPOINT_FIELDS = ['v', 'id', 'teacher', 'classId', 'className', 'setId', 'setTitle', 'joinCode', 'scanToken', 'presentToken', 'status',
+  'qIndex', 'current', 'quickCount', 'answers', 'openedAt', 'closedAt', 'persisted', 'historySlot', 'history', 'startedAt', 'endedAt'];
+
+function writeCheckpoint_(s) {
+  var ck = {};
+  CHECKPOINT_FIELDS.forEach(function (k) { ck[k] = s[k]; });
+  var json = JSON.stringify(ck);
+  var props = PropertiesService.getScriptProperties();
+  var base = 'ckpt:' + s.id;
+  var old = JSON.parse(props.getProperty(base) || '{"n":0}');
+  var values = {};
+  var n = Math.ceil(json.length / CHECKPOINT_CHUNK);
+  for (var i = 0; i < n; i++) values[base + ':' + i] = json.slice(i * CHECKPOINT_CHUNK, (i + 1) * CHECKPOINT_CHUNK);
+  values[base] = JSON.stringify({ n: n, at: Date.now() });
+  props.setProperties(values);
+  for (var j = n; j < old.n; j++) props.deleteProperty(base + ':' + j);
+}
+
+function readCheckpoint_(id) {
+  var props = PropertiesService.getScriptProperties();
+  var meta = props.getProperty('ckpt:' + id);
+  if (!meta) return null;
+  var m = JSON.parse(meta);
+  var parts = [];
+  for (var i = 0; i < m.n; i++) parts.push(props.getProperty('ckpt:' + id + ':' + i) || '');
+  try {
+    var ck = JSON.parse(parts.join(''));
+    ck.checkpointAt = m.at;
+    return ck;
+  } catch (e) {
+    return null;
+  }
+}
+
+function deleteCheckpoint_(id) {
+  var props = PropertiesService.getScriptProperties();
+  var meta = props.getProperty('ckpt:' + id);
+  if (!meta) return;
+  for (var i = 0; i < JSON.parse(meta).n; i++) props.deleteProperty('ckpt:' + id + ':' + i);
+  props.deleteProperty('ckpt:' + id);
+}
+
+/** Drop checkpoints of sessions abandoned for two days (their Sessions rows show as expired). */
+function pruneCheckpoints_() {
+  var props = PropertiesService.getScriptProperties();
+  var all = props.getProperties();
+  Object.keys(all).forEach(function (k) {
+    var m = /^ckpt:([^:]+)$/.exec(k);
+    if (!m) return;
+    try { if (Date.now() - JSON.parse(all[k]).at > 4 * CHECKPOINT_MAX_AGE_MS) deleteCheckpoint_(m[1]); } catch (e) { deleteCheckpoint_(m[1]); }
+  });
+}
+
+/** Rebuild a session from its checkpoint. Call under the script lock. */
+function restoreState_(id) {
+  var cached = CacheService.getScriptCache().get('sess:' + id);
+  if (cached) return JSON.parse(cached); // another request restored it first
+  var ck = readCheckpoint_(id);
+  if (!ck) throw apiError_('SESSION_NOT_FOUND', 'This session is no longer available.');
+  var s = {};
+  CHECKPOINT_FIELDS.forEach(function (k) { s[k] = ck[k]; });
+  s.questions = ck.setId ? setQuestions_(ck.setId).map(function (q) { return { id: q.questionId, text: q.text, A: q.A, B: q.B, C: q.C, D: q.D, correct: q.correct }; }) : [];
+  s.roster = studentRows_(ck.classId)
+    .filter(function (st) { return st.active === 'true' && Number(st.cardNumber); })
+    .map(function (st) { return { c: Number(st.cardNumber), k: st.studentKey, n: st.displayName + (st.lastInitial ? ' ' + st.lastInitial + '.' : '') }; })
+    .sort(function (a, b) { return a.c - b.c; });
+  s.scanners = {};
+  s.v = (s.v || 0) + 1; // every client refreshes
+  if (s.status !== 'ended' && Date.now() - ck.checkpointAt > CHECKPOINT_MAX_AGE_MS) {
+    // Abandoned (left open overnight): finish it off rather than resume it.
+    var out = sessionCommand_(s, 'control', 'end', {}, Date.now());
+    persistSession_(s, out);
+    deleteCheckpoint_(id);
+  } else if (s.status !== 'ended') {
+    var cache = CacheService.getScriptCache();
+    if (!cache.get('join:' + s.joinCode)) cache.put('join:' + s.joinCode, s.id, SESSION_TTL_S);
+  }
+  saveState_(s);
+  return s;
+}
+
 /* ============ cache + Sheets I/O ============ */
 
-function loadState_(id) {
-  var raw = CacheService.getScriptCache().get('sess:' + str_(id));
-  if (!raw) throw apiError_('SESSION_NOT_FOUND', 'This session is no longer available.');
-  return JSON.parse(raw);
+/** The live state of a session. Pass locked=true when the caller already holds the script lock. */
+function loadState_(id, locked) {
+  id = str_(id);
+  var raw = CacheService.getScriptCache().get('sess:' + id);
+  if (raw) return JSON.parse(raw);
+  return locked ? restoreState_(id) : withLock_(function () { return restoreState_(id); });
 }
 
 function saveState_(s) {
@@ -312,6 +423,7 @@ function startSession_(teacher, msg) {
     setTitle = set.set.title;
     questions = set.questions.map(function (q) { return { id: q.questionId, text: q.text, A: q.A, B: q.B, C: q.C, D: q.D, correct: q.correct }; });
   }
+  pruneCheckpoints_();
   var sessionId = newId_('S');
   var state = withLock_(function () {
     var s = newSessionState_({
@@ -320,6 +432,7 @@ function startSession_(teacher, msg) {
       questions: questions, roster: roster, now: Date.now(),
     });
     saveState_(s);
+    writeCheckpoint_(s);
     return s;
   });
   insertRows_('Sessions', [{
@@ -351,17 +464,19 @@ function poll_(msg) {
 
 function command_(msg) {
   var r = withLock_(function () {
-    var s = loadState_(msg.sessionId);
+    var s = loadState_(msg.sessionId, true);
     var role = sessionRole_(s, msg);
     var out = sessionCommand_(s, role, str_(msg.cmd), msg.args, Date.now());
     if (out.changed) {
       s.v++;
       saveState_(s);
+      if (!out.ended) writeCheckpoint_(s);
     }
     if (out.ended) CacheService.getScriptCache().remove('join:' + s.joinCode);
     return { s: s, role: role, out: out };
   });
   var warning = persistSession_(r.s, r.out);
+  if (r.out.ended) deleteCheckpoint_(r.s.id);
   var res = { ok: true, view: sessionView_(r.s, r.role, Date.now()), note: r.out.note };
   if (warning) res.warning = warning;
   return res;
@@ -374,7 +489,7 @@ function observe_(msg) {
     return Number(o.t) <= sentAt + 1000 && Number(o.t) >= sentAt - 120000; // sane relative to the batch
   });
   return withLock_(function () {
-    var s = loadState_(msg.sessionId);
+    var s = loadState_(msg.sessionId, true);
     if (sessionRole_(s, msg) !== 'scan') throw apiError_('FORBIDDEN', 'Only scanners send observations.');
     var out = sessionObserve_(s, clip_(msg.deviceId, 40), msg.deviceLabel, str_(msg.qKey), obs, now - sentAt, now);
     if (out.changed) {

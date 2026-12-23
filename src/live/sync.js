@@ -35,6 +35,10 @@ export class SessionSync {
     } catch {
       this.channel = null;
     }
+    // Catch up at once when the network comes back or the screen wakes, instead of after a backoff.
+    this.wake = () => { if (document.visibilityState !== 'hidden') { this.failures = 0; this.pollNow(); } };
+    window.addEventListener('online', this.wake);
+    document.addEventListener('visibilitychange', this.wake);
   }
 
   start() { this.pollNow(); }
@@ -43,6 +47,8 @@ export class SessionSync {
     this.stopped = true;
     clearTimeout(this.timer);
     if (this.channel) this.channel.close();
+    window.removeEventListener('online', this.wake);
+    document.removeEventListener('visibilitychange', this.wake);
   }
 
   async pollNow() {

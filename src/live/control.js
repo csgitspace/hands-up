@@ -5,6 +5,8 @@ import { currentTeacher } from '../auth.js';
 import { esc, toast, openDialog, plural } from '../app/ui.js';
 import { SessionSync } from './sync.js';
 import { qrSvg, joinUrl } from './qr.js';
+import { bindHelp } from '../ui/help.js';
+import { errorPanel } from '../ui/errors.js';
 
 const $ = (id) => document.getElementById(id);
 const LETTERS = ['A', 'B', 'C', 'D'];
@@ -92,6 +94,7 @@ function render(v) {
         <div class="steps">
           <button class="btn step" id="btnStep" type="button">${esc(stepLabel(v))}<span class="kbd">Space</span></button>
           ${v.status === 'question_open' ? '<button class="btn secondary" id="btnRevealNow" type="button">Reveal now</button>' : ''}
+          ${v.status === 'question_closed' || v.status === 'revealed' ? '<button class="btn secondary" id="btnReopen" type="button" title="Let more students answer; answers already in are kept">Reopen</button>' : ''}
           <button class="btn secondary" id="btnQuick" type="button">Quick question</button>
         </div>
         ${v.qCount ? `<details style="margin-top:18px" ${v.status === 'lobby' ? '' : ''}><summary>All questions</summary>
@@ -104,12 +107,14 @@ function render(v) {
       </section>
 
       <section class="card">
-        <div class="counter"><span class="big">${v.answered}</span><span class="muted">of ${v.total} answered</span></div>
+        <div class="counter" role="status" aria-live="polite"><span class="big">${v.answered}</span><span class="muted">of ${v.total} answered</span></div>
         <div class="tiles">${v.roster.map((r) => {
           const a = v.answers[r.card];
           let cls = a ? 'answered' : '';
           if (a && revealed && q && q.correct) cls = a === q.correct ? 'right' : 'wrong';
-          return `<div class="tile ${cls}" title="Card ${r.card}"><span class="no">${r.card}</span><span class="nm">${esc(r.name)}</span><span class="ans">${a || '–'}</span></div>`;
+          const mark = cls === 'right' ? '✓' : cls === 'wrong' ? '✗' : '';
+          const said = a ? `answered ${a}${mark ? (cls === 'right' ? ', correct' : ', incorrect') : ''}` : 'no answer yet';
+          return `<div class="tile ${cls}" title="Card ${r.card}" aria-label="Card ${r.card}, ${esc(r.name)}, ${said}"><span class="no">${r.card}</span><span class="nm">${esc(r.name)}</span><span class="ans">${a || '–'}${mark ? `<small aria-hidden="true">${mark}</small>` : ''}</span></div>`;
         }).join('')}</div>
         ${q && missing.length && v.status !== 'lobby' ? `<div class="missing"><strong>Not yet:</strong> <span class="names">${missing.map((r) => `${esc(r.name)} (${r.card})`).join(', ')}</span></div>` : ''}
         <p class="muted" style="font-size:.85rem;margin:14px 0 0">Scanners: ${v.scanners.length ? v.scanners.map((s) => `${esc(s.label)} (seen ${Math.round(s.agoMs / 1000)} s ago)`).join(', ') : 'none yet'}</p>
@@ -120,6 +125,8 @@ function render(v) {
   const now = $('btnRevealNow');
   if (now) now.addEventListener('click', () => command('reveal'));
   $('btnQuick').addEventListener('click', () => command('quick'));
+  const reopen = $('btnReopen');
+  if (reopen) reopen.addEventListener('click', () => command('reopen'));
   main.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => command('open', { index: Number(b.dataset.open) })));
   main.querySelectorAll('[data-correct]').forEach((b) => b.addEventListener('click', () => command('reveal', { correct: b.dataset.correct })));
 }
@@ -169,9 +176,9 @@ function openPanel() {
 
 // ---------- start ----------
 if (!sessionId) {
-  main.innerHTML = '<div class="callout bad">No session was given. Start one from the <a href="index.html">Hands Up home page</a>.</div>';
+  main.innerHTML = errorPanel({ code: 'SESSION_NOT_FOUND' });
 } else if (!teacher) {
-  main.innerHTML = `<div class="callout">Please <a href="index.html">sign in</a>, then come back to this page.</div>`;
+  main.innerHTML = errorPanel({ code: 'AUTH_EXPIRED' });
 } else {
   setPrivacy(initialPrivacy());
   sync = new SessionSync({
@@ -183,9 +190,7 @@ if (!sessionId) {
       $('conn').textContent = ok ? '' : 'Reconnecting…';
       $('conn').className = `conn ${ok ? '' : 'bad'}`;
     },
-    onFatal: (err) => {
-      main.innerHTML = `<div class="callout bad">${esc(err.message)}</div><p><a href="index.html">Back to Hands Up</a></p>`;
-    },
+    onFatal: (err) => { main.innerHTML = errorPanel(err); },
   });
   sync.start();
 }
@@ -194,6 +199,7 @@ $('btnPrivacy').addEventListener('click', () => setPrivacy(!document.body.classL
 $('btnJoinInfo').addEventListener('click', joinInfo);
 $('btnPanel').addEventListener('click', openPanel);
 $('btnEnd').addEventListener('click', endSession);
+bindHelp('control');
 document.addEventListener('keydown', (e) => {
   if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey) return;
   if (document.querySelector('dialog[open]')) return;

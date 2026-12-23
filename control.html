@@ -39,12 +39,13 @@
     .tile { border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; display: flex; align-items: center; gap: 8px; background: var(--surface); min-height: 52px; }
     .tile .no { font-weight: 800; color: var(--grey); width: 26px; text-align: right; font-variant-numeric: tabular-nums; flex: none; }
     .tile .nm { flex: 1; min-width: 0; font-weight: 650; font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .tile .ans { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; font-weight: 800; flex: none; background: var(--tint); color: #b7aec6; }
+    .tile .ans { min-width: 30px; padding: 0 3px; height: 30px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-weight: 800; flex: none; background: var(--tint); color: #b7aec6; }
     .tile.answered .ans { background: var(--purple); color: #fff; }
     .tile.right { border-color: #9ad9b4; background: var(--ok-bg); }
     .tile.right .ans { background: var(--ok); color: #fff; }
     .tile.wrong { border-color: #f0b2ad; background: var(--bad-bg); }
     .tile.wrong .ans { background: var(--bad); color: #fff; }
+    .tile .ans small { font-size: 0.7em; margin-left: 1px; }
     .missing { margin-top: 14px; font-size: 0.9rem; }
 
     /* Privacy mode (laptop mirrored to the panel): blur names and answers; before reveal, the correct
@@ -67,6 +68,7 @@
   </style>
 </head>
 <body>
+  <a class="skip-link" href="#main">Skip to the session</a>
   <header class="app-header">
     <a class="home" href="index.html"><img src="assets/roy-hart-logo.png" alt="Roy-Hart logo"><div><div class="wordmark">Hands Up</div><div class="by">by Roy-Hart</div></div></a>
     <div class="topbar" style="margin-left:12px"><div><div class="title" id="className">Loading…</div><div class="sub" id="setTitle"></div></div></div>
@@ -76,6 +78,7 @@
       <button class="codechip" id="btnJoinInfo" type="button" title="Show how to join">Join: <span id="joinCode">····</span></button>
       <button class="btn small secondary" id="btnPanel" type="button">Open panel view</button>
       <button class="btn small secondary" id="btnPrivacy" type="button" aria-pressed="false">Hide names</button>
+      <button class="btn small secondary help" type="button" data-help="control" aria-label="Help">Help</button>
       <button class="btn small danger" id="btnEnd" type="button">End session</button>
     </div>
   </header>
