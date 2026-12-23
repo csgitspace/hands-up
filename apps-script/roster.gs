@@ -2,12 +2,20 @@
  * Hands Up: read-only access to the Roster Sync master Sheet (Script Property ROSTER_SHEET_ID),
  * which the eSchool Roster Sync script rewrites nightly. Columns are looked up by header name;
  * if the sheet changes, the error lists the columns it actually found.
+ *
+ * Which classes a teacher teaches comes from class IDs: the teacher's IDs on the Staff tab
+ * (StaffID, Identifier, Username) are matched, ignoring case, to teacher rows in the Enrollments
+ * tab, which give their ClassIDs; the Roster tab supplies the students in each ClassID. The Roster
+ * tab's TeacherEmail(s) column is also honored when it is filled in, but in December 2026 it was
+ * blank on every row, so it cannot be relied on.
  */
 
 var ROSTER_COLUMNS = {
   studentId: 'StudentID', first: 'First', last: 'Last', classCode: 'ClassCode', title: 'ClassTitle',
   period: 'Period', room: 'Room', school: 'School', teacherEmails: 'TeacherEmail(s)', classId: 'ClassID',
 };
+var STAFF_COLUMNS = { staffId: 'StaffID', identifier: 'Identifier', username: 'Username', email: 'Email', first: 'First', last: 'Last', role: 'Role' };
+var ENROLLMENT_COLUMNS = { classId: 'ClassID', userId: 'UserID', role: 'Role' };
 var STAFF_CACHE_S = 21600;
 var SECTIONS_CACHE_S = 600;
 
@@ -41,8 +49,45 @@ function staffEmails_() {
   return map;
 }
 
-function teachesRow_(t, r, email) {
-  return str_(r[t.idx.teacherEmails]).toLowerCase().split(/[;,]/).map(str_).indexOf(email) >= 0;
+/** The Staff tab, this teacher's row, and every ID (lower-cased) they can appear under in Enrollments. */
+function staffRecord_(email) {
+  var s = rosterTab_('Staff', STAFF_COLUMNS);
+  var ids = {};
+  var row = null;
+  s.rows.forEach(function (r) {
+    if (str_(r[s.idx.email]).toLowerCase() !== email) return;
+    row = row || r;
+    ['staffId', 'identifier', 'username'].forEach(function (k) {
+      var v = str_(r[s.idx[k]]).toLowerCase();
+      if (v) ids[v] = true;
+    });
+  });
+  return { tab: s, row: row, ids: ids };
+}
+
+function isTeacherRole_(role) {
+  return /teacher/i.test(str_(role));
+}
+
+/** ClassIDs this teacher teaches according to the Enrollments tab, as a {classId: true} map. */
+function enrolledClassIds_(email) {
+  var staff = staffRecord_(email);
+  var out = {};
+  if (!Object.keys(staff.ids).length) return out;
+  var e = rosterTab_('Enrollments', ENROLLMENT_COLUMNS);
+  e.rows.forEach(function (r) {
+    if (isTeacherRole_(r[e.idx.role]) && staff.ids[str_(r[e.idx.userId]).toLowerCase()]) out[str_(r[e.idx.classId])] = true;
+  });
+  return out;
+}
+
+/** A test for Roster rows: is this row's student in one of this teacher's classes? */
+function teacherRowTest_(email, t) {
+  var classIds = enrolledClassIds_(email);
+  return function (r) {
+    if (classIds[str_(r[t.idx.classId])]) return true;
+    return str_(r[t.idx.teacherEmails]).toLowerCase().split(/[;,]/).map(str_).indexOf(email) >= 0;
+  };
 }
 
 /**
@@ -55,9 +100,10 @@ function teacherSections_(email) {
   var hit = cache.get(key);
   if (hit) return JSON.parse(hit);
   var t = rosterTab_('Roster', ROSTER_COLUMNS);
+  var teaches = teacherRowTest_(email, t);
   var byClass = {};
   t.rows.forEach(function (r) {
-    if (!teachesRow_(t, r, email)) return;
+    if (!teaches(r)) return;
     var id = str_(r[t.idx.classId]);
     if (!byClass[id]) {
       byClass[id] = {
@@ -74,6 +120,22 @@ function teacherSections_(email) {
   return list;
 }
 
+/** Students in one of this teacher's sections, sorted by last then first name. */
+function sectionStudents_(email, sectionKey) {
+  var t = rosterTab_('Roster', ROSTER_COLUMNS);
+  var teaches = teacherRowTest_(email, t);
+  var section = null;
+  var students = [];
+  t.rows.forEach(function (r) {
+    if (str_(r[t.idx.classId]) !== sectionKey || !teaches(r)) return;
+    section = section || { sectionKey: sectionKey, title: str_(r[t.idx.title]), period: str_(r[t.idx.period]) };
+    students.push({ studentKey: str_(r[t.idx.studentId]), first: str_(r[t.idx.first]), last: str_(r[t.idx.last]) });
+  });
+  if (!section) throw apiError_('NOT_FOUND', 'That section is not on your roster.');
+  students.sort(function (a, b) { return a.last.localeCompare(b.last) || a.first.localeCompare(b.first); });
+  return { section: section, students: students };
+}
+
 /** The newest row of Roster Sync's "Sync Status" tab: {started, finished, result}, or null. */
 function lastRosterSync_() {
   try {
@@ -88,9 +150,9 @@ function lastRosterSync_() {
 }
 
 /**
- * Why a teacher does or doesn't see roster sections. For the technology office: run it from the
- * Apps Script editor (see checkTeacherRoster in local-setup.gs). Reports counts, section titles and
- * teacher emails only, never student names.
+ * Why a teacher does or doesn't see roster sections, and why Roster Sync's own teacher columns may
+ * be blank. For the technology office: run it from the Apps Script editor (checkTeacherRoster in
+ * local-setup.gs). Reports counts, IDs, section titles and teacher emails, never student names.
  */
 function rosterCheck_(email) {
   email = str_(email).toLowerCase();
@@ -102,35 +164,71 @@ function rosterCheck_(email) {
     allowList: listProp_('TEACHER_ALLOWLIST').indexOf(email) >= 0,
   };
 
-  var staff = rosterTab_('Staff', { email: 'Email', username: 'Username', first: 'First', last: 'Last', role: 'Role' });
-  var sRow = null;
+  // Staff tab
+  var staff = staffRecord_(email);
+  var s = staff.tab;
   var similar = [];
-  staff.rows.forEach(function (r) {
-    var e = str_(r[staff.idx.email]).toLowerCase();
-    if (e === email) sRow = r;
-    else if (localPart && (e.indexOf(localPart) >= 0 || str_(r[staff.idx.username]).toLowerCase() === localPart)) similar.push(e || '(blank email)');
+  var staffIdExact = {};
+  var staffIdLower = {};
+  s.rows.forEach(function (r) {
+    var id = str_(r[s.idx.staffId]);
+    if (id) { staffIdExact[id] = true; staffIdLower[id.toLowerCase()] = true; }
+    var e = str_(r[s.idx.email]).toLowerCase();
+    if (e !== email && localPart && (e.indexOf(localPart) >= 0 || str_(r[s.idx.username]).toLowerCase() === localPart)) similar.push(e || '(blank email)');
   });
   out.staff = {
-    onStaffTab: !!sRow,
-    name: sRow ? str_(sRow[staff.idx.first]) + ' ' + str_(sRow[staff.idx.last]) : '',
-    role: sRow ? str_(sRow[staff.idx.role]) : '',
+    onStaffTab: !!staff.row,
+    name: staff.row ? str_(staff.row[s.idx.first]) + ' ' + str_(staff.row[s.idx.last]) : '',
+    role: staff.row ? str_(staff.row[s.idx.role]) : '',
+    ids: Object.keys(staff.ids),
     similarEmails: similar.slice(0, 5),
   };
 
+  // Enrollments tab: this teacher's classes, and whether teacher rows point at Staff IDs at all
+  var en = rosterTab_('Enrollments', ENROLLMENT_COLUMNS);
+  var roles = {};
+  var teacherRows = 0;
+  var exact = 0;
+  var caseOnly = 0;
+  var mine = {};
+  en.rows.forEach(function (r) {
+    var role = str_(r[en.idx.role]) || '(blank)';
+    roles[role] = (roles[role] || 0) + 1;
+    if (!isTeacherRole_(role)) return;
+    teacherRows++;
+    var uid = str_(r[en.idx.userId]);
+    if (staffIdExact[uid]) exact++;
+    else if (staffIdLower[uid.toLowerCase()]) caseOnly++;
+    if (staff.ids[uid.toLowerCase()]) mine[str_(r[en.idx.classId])] = true;
+  });
+  out.enrollments = {
+    rows: en.rows.length,
+    roles: roles,
+    teacherRows: teacherRows,
+    teacherRowsMatchingStaffIdExactly: exact,
+    teacherRowsMatchingStaffIdOnlyIgnoringCase: caseOnly,
+    classIdsForThisTeacher: Object.keys(mine),
+  };
+
+  // Roster tab: students in those classes
   var cols = {};
   Object.keys(ROSTER_COLUMNS).forEach(function (k) { cols[k] = ROSTER_COLUMNS[k]; });
   cols.teacherNames = 'Teacher(s)';
   var t = rosterTab_('Roster', cols);
-  var nameKey = sRow ? (str_(sRow[staff.idx.last]) + ', ' + str_(sRow[staff.idx.first])).toLowerCase() : '';
-  var mine = {};
-  var byName = {}; // sections that list this teacher by name, keyed by the email(s) they carry
+  var nameKey = staff.row ? (str_(staff.row[s.idx.last]) + ', ' + str_(staff.row[s.idx.first])).toLowerCase() : '';
+  var sections = {};
+  var seenClass = {};
+  var byName = {};
   var blankEmailRows = 0;
   t.rows.forEach(function (r) {
     var emails = str_(r[t.idx.teacherEmails]);
     if (!emails.replace(/[;,\s]/g, '')) blankEmailRows++;
+    var classId = str_(r[t.idx.classId]);
     var title = str_(r[t.idx.title]) + (str_(r[t.idx.period]) ? ' (period ' + str_(r[t.idx.period]) + ')' : '');
-    if (teachesRow_(t, r, email)) mine[title] = (mine[title] || 0) + 1;
-    else if (nameKey && str_(r[t.idx.teacherNames]).toLowerCase().indexOf(nameKey) >= 0) {
+    if (mine[classId] || emails.toLowerCase().split(/[;,]/).map(str_).indexOf(email) >= 0) {
+      sections[title] = (sections[title] || 0) + 1;
+      seenClass[classId] = true;
+    } else if (nameKey && str_(r[t.idx.teacherNames]).toLowerCase().indexOf(nameKey) >= 0) {
       var k = emails || '(blank)';
       byName[k] = byName[k] || {};
       byName[k][title] = true;
@@ -139,37 +237,33 @@ function rosterCheck_(email) {
   out.roster = {
     studentRows: t.rows.length,
     rowsWithBlankTeacherEmail: blankEmailRows,
-    sectionsForThisEmail: Object.keys(mine).map(function (k) { return k + ': ' + mine[k] + ' students'; }),
+    sectionsForThisTeacher: Object.keys(sections).map(function (k) { return k + ': ' + sections[k] + ' students'; }),
+    enrolledClassIdsWithNoStudents: Object.keys(mine).filter(function (id) { return !seenClass[id]; }),
     sectionsListingThisNameWithOtherEmail: Object.keys(byName).map(function (k) { return k + ' -> ' + Object.keys(byName[k]).join(', '); }),
   };
 
   var sync = out.lastSync ? ' The roster last synced ' + (out.lastSync.finished || out.lastSync.started) + ' (' + out.lastSync.result + ').' : '';
   if (!out.staff.onStaffTab && !out.admin && !out.allowList) {
     out.verdict = 'Not on the Staff tab, the allow-list or the admin list, so sign-in is refused.' + (similar.length ? ' Similar staff emails: ' + similar.slice(0, 5).join(', ') + '.' : '');
-  } else if (out.roster.sectionsForThisEmail.length) {
-    out.verdict = 'The roster lists ' + out.roster.sectionsForThisEmail.length + ' section(s) for this email, so Hands Up should show them.';
+  } else if (out.roster.sectionsForThisTeacher.length) {
+    out.verdict = 'Hands Up finds ' + out.roster.sectionsForThisTeacher.length + ' section(s) for this teacher: ' + out.roster.sectionsForThisTeacher.join('; ') + '.';
+  } else if (out.enrollments.classIdsForThisTeacher.length) {
+    out.verdict = 'Enrollments lists ' + out.enrollments.classIdsForThisTeacher.length + ' class(es) for this teacher, but the Roster tab has no students in them yet.' + sync;
   } else if (out.roster.sectionsListingThisNameWithOtherEmail.length) {
-    out.verdict = 'Sections list this teacher by name but under a different (or blank) email, so eSchoolData\'s email for them does not match their Google account. Fix the email in eSchoolData; the next nightly sync picks it up.';
+    out.verdict = 'Sections list this teacher by name but under a different (or blank) email. Fix the email in eSchoolData; the next nightly sync picks it up.';
   } else if (out.staff.onStaffTab) {
-    out.verdict = 'On the Staff tab, but no student rows list this teacher. Either their sections have no enrolled students yet, or they were assigned after the last sync.' + sync;
+    out.verdict = 'On the Staff tab, but no teacher rows in Enrollments point at their StaffID, Identifier or Username, so they have no classes in eSchoolData yet, or were assigned after the last sync.' + sync;
   } else {
     out.verdict = 'Not in eSchoolData (signed in through the ' + (out.admin ? 'admin list' : 'allow-list') + '), so there are no roster sections. Use "Paste a class list" instead.';
   }
-  return out;
-}
 
-/** Students in one of this teacher's sections, sorted by last then first name. */
-function sectionStudents_(email, sectionKey) {
-  var t = rosterTab_('Roster', ROSTER_COLUMNS);
-  var section = null;
-  var students = [];
-  t.rows.forEach(function (r) {
-    if (str_(r[t.idx.classId]) !== sectionKey) return;
-    if (!teachesRow_(t, r, email)) return;
-    section = section || { sectionKey: sectionKey, title: str_(r[t.idx.title]), period: str_(r[t.idx.period]) };
-    students.push({ studentKey: str_(r[t.idx.studentId]), first: str_(r[t.idx.first]), last: str_(r[t.idx.last]) });
-  });
-  if (!section) throw apiError_('NOT_FOUND', 'That section is not on your roster.');
-  students.sort(function (a, b) { return a.last.localeCompare(b.last) || a.first.localeCompare(b.first); });
-  return { section: section, students: students };
+  if (t.rows.length && blankEmailRows === t.rows.length) {
+    out.rosterSyncNote = 'TeacherEmail(s) is blank on every Roster row, so Roster Sync is not joining teachers to classes. ' + (
+      !teacherRows ? 'The Enrollments tab has no teacher rows at all.'
+        : !exact && caseOnly ? 'Teacher enrollments name staff IDs in different letter case from the Staff tab, and Roster Sync looks IDs up exactly. Lower-casing both sides in its indexBy_/refId_ would fix it.'
+        : !exact ? 'Teacher enrollments do not name any StaffID on the Staff tab (they may use another ID).'
+        : 'Teacher enrollments do match Staff IDs, so the cause is elsewhere in Roster Sync.'
+    ) + ' Hands Up does not depend on that column.';
+  }
+  return out;
 }

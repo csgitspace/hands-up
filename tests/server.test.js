@@ -147,21 +147,40 @@ describe('roster check (why a teacher has no sections)', () => {
   };
   const roster = (gas) => gas.spreadsheets.get(gas.props.ROSTER_SHEET_ID).getSheetByName('Roster');
 
-  test('a teacher with sections', () => {
+  test('sections are found by class ID through Enrollments, even with blank teacher emails on the Roster tab', () => {
     const gas = bootGas();
     const r = gas.ctx.rosterCheck_(TEACHER.toUpperCase());
     assert.equal(r.staff.onStaffTab, true);
-    assert.deepEqual([...r.roster.sectionsForThisEmail], ['Biology (period 3): 28 students', 'Chemistry (period 5): 24 students']);
-    assert.match(r.verdict, /lists 2 section/);
+    assert.deepEqual([...r.enrollments.classIdsForThisTeacher].sort(), ['SEC-BIO-3', 'SEC-CHEM-5']);
+    assert.deepEqual([...r.roster.sectionsForThisTeacher], ['Biology (period 3): 28 students', 'Chemistry (period 5): 24 students']);
+    assert.match(r.verdict, /finds 2 section/);
     assert.equal(r.lastSync.result, 'OK');
+    assert.match(r.rosterSyncNote, /blank on every Roster row.*different letter case/);
   });
 
-  test('on the Staff tab but no student rows: assigned after the last sync, or no students yet', () => {
+  test('with teacher emails on the Roster tab and no teacher enrollments, the email still works', () => {
+    const gas = bootGas({ teacherEmails: true });
+    const en = gas.spreadsheets.get(gas.props.ROSTER_SHEET_ID).getSheetByName('Enrollments');
+    en.data = en.data.filter((row) => row[3] !== 'teacher');
+    assert.deepEqual(ok(gas.call('rosterSections', { teacherToken: signIn(gas) })).sections.map((s) => s.sectionKey), ['SEC-BIO-3', 'SEC-CHEM-5']);
+    assert.equal(gas.ctx.rosterCheck_(TEACHER).rosterSyncNote, undefined);
+  });
+
+  test('on the Staff tab but no teacher enrollments: no classes yet, or assigned after the last sync', () => {
     const gas = bootGas();
     addStaff(gas, 'csmith@example.org', 'Casey', 'Smith');
     const r = gas.ctx.rosterCheck_('csmith@example.org');
-    assert.equal(r.roster.sectionsForThisEmail.length, 0);
-    assert.match(r.verdict, /no student rows list this teacher.*last synced/);
+    assert.equal(r.roster.sectionsForThisTeacher.length, 0);
+    assert.match(r.verdict, /no teacher rows in Enrollments point at.*last synced/);
+  });
+
+  test('a class in Enrollments with no students yet', () => {
+    const gas = bootGas();
+    addStaff(gas, 'csmith@example.org', 'Casey', 'Smith');
+    gas.spreadsheets.get(gas.props.ROSTER_SHEET_ID).getSheetByName('Enrollments').data.push(['E900', 'SEC-NEW-1', 't9', 'teacher', 'true', 'S1', '', '']);
+    const r = gas.ctx.rosterCheck_('csmith@example.org');
+    assert.deepEqual([...r.roster.enrolledClassIdsWithNoStudents], ['SEC-NEW-1']);
+    assert.match(r.verdict, /Enrollments lists 1 class\(es\).*no students/);
   });
 
   test('sections that carry the teacher by name but under another email', () => {

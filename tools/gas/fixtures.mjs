@@ -31,19 +31,34 @@ export function sectionStudents(sec) {
   return out;
 }
 
-export function seedRoster(gas, sections = SECTIONS) {
+const STAFF_IDS = { [TEACHER]: 'GUID-T1', [OTHER_TEACHER]: 'GUID-T2' };
+
+/**
+ * A fake Roster Sync master Sheet shaped like the real one. As on the real sheet (December 2026),
+ * the Roster tab's Teacher(s) / TeacherEmail(s) columns are blank and the teacher-to-class link lives
+ * only in Enrollments, whose teacher UserIDs differ in letter case from the Staff tab's StaffIDs.
+ * Pass {teacherEmails: true} to fill the Roster tab's teacher columns instead.
+ */
+export function seedRoster(gas, sections = SECTIONS, { teacherEmails = false } = {}) {
   const ss = gas.createSpreadsheet('Roster Sync (fake)');
   ss.getSheets()[0].setName('Roster');
-  ss.getSheetByName('Roster').data.push(['StudentID', 'First', 'Last', 'StudentEmail', 'Grade', 'School', 'ClassCode', 'ClassTitle', 'Period', 'Room', 'Teacher(s)', 'TeacherEmail(s)', 'ClassID']);
+  const roster = ss.getSheetByName('Roster');
+  roster.data.push(['StudentID', 'First', 'Last', 'StudentEmail', 'Grade', 'School', 'ClassCode', 'ClassTitle', 'Period', 'Room', 'Teacher(s)', 'TeacherEmail(s)', 'ClassID']);
+  const enrollments = ss.insertSheet('Enrollments');
+  enrollments.data.push(['EnrollmentID', 'ClassID', 'UserID', 'Role', 'Primary', 'SchoolID', 'BeginDate', 'EndDate']);
+  let e = 0;
   for (const sec of sections) {
+    enrollments.data.push([`E${++e}`, sec.classId, STAFF_IDS[sec.teacher].toLowerCase(), 'teacher', 'true', 'S1', '', '']);
     for (const st of sectionStudents(sec)) {
-      ss.getSheetByName('Roster').data.push([st.id, st.first, st.last, `${st.first}.${st.last}@${DOMAIN}`.toLowerCase(), '9', 'Roy-Hart High School', sec.code, sec.title, sec.period, sec.room, 'Teacher, Test', sec.teacher, sec.classId]);
+      roster.data.push([st.id, st.first, st.last, `${st.first}.${st.last}@${DOMAIN}`.toLowerCase(), '9', 'Roy-Hart High School', sec.code, sec.title, sec.period, sec.room,
+        teacherEmails ? 'Teacher, Test' : '', teacherEmails ? sec.teacher : '', sec.classId]);
+      enrollments.data.push([`E${++e}`, sec.classId, st.id, 'student', 'false', 'S1', '', '']);
     }
   }
   const staff = ss.insertSheet('Staff');
   staff.data.push(['StaffID', 'Identifier', 'Username', 'Email', 'First', 'Last', 'Role', 'SchoolIDs']);
-  staff.data.push(['T1', 't1', 'teacher', TEACHER, 'Test', 'Teacher', 'teacher', 'S1']);
-  staff.data.push(['T2', 't2', 'other', OTHER_TEACHER.toUpperCase(), 'Other', 'Teacher', 'teacher', 'S1']);
+  staff.data.push([STAFF_IDS[TEACHER], 'E1001', 'teacher', TEACHER, 'Test', 'Teacher', 'teacher', 'S1']);
+  staff.data.push([STAFF_IDS[OTHER_TEACHER], 'E1002', 'other', OTHER_TEACHER.toUpperCase(), 'Other', 'Teacher', 'teacher', 'S1']);
   const status = ss.insertSheet('Sync Status');
   status.data.push(['Started', 'Finished', 'Result', 'Details']);
   status.data.push(['2026-12-22T07:00:00.000Z', '2026-12-22T07:04:00.000Z', 'OK', 'Roster: 77 rows']);
@@ -52,12 +67,12 @@ export function seedRoster(gas, sections = SECTIONS) {
 }
 
 /** A fully set-up fake backend: properties, roster, data spreadsheet. */
-export function bootGas({ withRoster = true } = {}) {
+export function bootGas({ withRoster = true, teacherEmails = false } = {}) {
   const gas = createGas({
     properties: { OAUTH_CLIENT_ID: 'test-client.apps.googleusercontent.com', ADMIN_EMAILS: ADMIN, ALLOWED_DOMAIN: DOMAIN },
     fetch: tokeninfoMock(),
   });
-  if (withRoster) seedRoster(gas);
+  if (withRoster) seedRoster(gas, SECTIONS, { teacherEmails });
   gas.ctx.setup();
   return gas;
 }
