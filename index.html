@@ -13,8 +13,9 @@
 <body>
   <a class="skip-link" href="#view">Skip to content</a>
   <header class="app-header">
-    <a class="home" href="#/"><img src="assets/roy-hart-logo.png" alt="Roy-Hart logo"><div><div class="wordmark">Hands Up</div><div class="by">by Roy-Hart</div></div></a>
+    <a class="home" href="#/" aria-label="Hands Up home"><img src="assets/roy-hart-logo.png" alt="Roy-Hart logo"><div><div class="wordmark">Hands Up</div><div class="by">by Roy-Hart</div></div></a>
     <div class="spacer"></div>
+    <button class="btn small phone-btn hidden" id="btnPhone" type="button"><svg class="icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg><span class="wide-only">Phone </span>scanner</button>
     <button class="btn small secondary help" type="button" data-help aria-label="Help" style="margin-right:10px">Help</button>
     <div class="who hidden" id="who"><a class="btn small secondary hidden" id="adminLink" href="#/admin">Admin</a><span>Signed in as <strong id="whoName"></strong></span><button class="btn small secondary" id="btnSignOut" type="button">Sign out</button></div>
   </header>

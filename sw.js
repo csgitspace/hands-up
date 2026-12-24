@@ -2,7 +2,7 @@
 // fallback so the iPad scanner still opens if school Wi-Fi drops. Only same-origin GETs are
 // handled; API calls to Apps Script are never cached.
 
-const CACHE = 'hands-up-v3';
+const CACHE = 'hands-up-v4';
 
 // Everything the scanners need to start offline. tests/sw.test.js checks these paths exist and
 // that every module the scanner pages import is listed.

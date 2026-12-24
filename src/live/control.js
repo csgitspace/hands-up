@@ -72,7 +72,7 @@ function render(v) {
   const qPanel = v.status === 'lobby'
     ? `<p class="eyebrow">Get ready</p><h2 style="font-size:1.5rem">Connect the scanner and the panel</h2>
        <div class="joinpanel" style="margin:12px 0 6px"><div class="qr">${qrSvg(joinUrl(v.joinCode), { label: 'Scanner join QR' })}</div>
-         <div><div class="muted">On the iPad, open the Hands Up scanner and scan this, or type</div><div class="code">${esc(v.joinCode)}</div>
+         <div><div class="muted">Point a phone or iPad camera at this to open the scanner and join, or type</div><div class="code">${esc(v.joinCode)}</div>
          <div class="muted" style="margin-top:6px">${v.scanners.length ? `<span class="chip ok">${esc(v.scanners.map((s) => s.label).join(', '))} connected</span>` : 'No scanner connected yet.'}</div></div></div>
        <p class="muted">For the classroom display, click <strong>Open panel view</strong> and drag that window to the panel, or open <strong>present.html</strong> on the panel and enter the code.</p>`
     : `<div class="qtop"><span class="eyebrow" style="margin:0">${q.quick ? 'Quick question' : `Question ${q.index + 1} of ${v.qCount}`}</span><span class="chip ${statusChip[1]}">${statusChip[0]}</span></div>
@@ -165,7 +165,7 @@ function joinInfo() {
   openDialog(`<h2>Join this session</h2>
     <div class="joinpanel"><div class="qr" style="width:220px;height:220px">${qrSvg(joinUrl(view.joinCode), { label: 'Scanner join QR' })}</div>
       <div><div class="muted">Join code</div><div class="code">${esc(view.joinCode)}</div>
-      <p class="muted" style="max-width:300px">iPad: open the Hands Up scanner and scan the QR or type the code.<br>Panel: open <strong>${esc(new URL('present.html', location.href).href)}</strong> and type the code.</p></div></div>
+      <p class="muted" style="max-width:300px">Scanner: point a phone or iPad camera at the QR, or open the scanner and type the code.<br>Panel: open <strong>${esc(new URL('present.html', location.href).href)}</strong> and type the code.</p></div></div>
     <div class="dlg-actions"><button class="btn" data-close type="button">Done</button></div>`);
 }
 

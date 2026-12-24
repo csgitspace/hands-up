@@ -1,7 +1,8 @@
-// Home: start a session, classes, question sets, recent sessions.
+// Home: start a session, the phone scanner box, classes, question sets, recent sessions.
 
 import { teacherApi } from '../auth.js';
 import { esc, busy, toast, openDialog, fmtWhen, plural } from './ui.js';
+import { phoneScannerHtml, bindPhoneScanner } from './phone-scanner.js';
 
 const SET_TAB_KEY = 'handsup.setTab';
 
@@ -12,7 +13,8 @@ export async function renderHome(el, teacher) {
   const live = sessions.sessions.filter((s) => s.status === 'live');
 
   el.innerHTML = `
-    <div class="stack">
+    <div class="home-grid">
+     <div class="home-hero stack">
       ${live.map((s) => `<div class="callout"><strong>Session in progress:</strong> ${esc(s.className)} · ${esc(s.setTitle)}
         <a class="btn small" style="margin-left:10px" href="control.html?s=${encodeURIComponent(s.sessionId)}">Open control screen</a></div>`).join('')}
 
@@ -29,7 +31,11 @@ export async function renderHome(el, teacher) {
           <button class="btn go" id="btnStart" type="button">Start session</button>
         </div>` : '<p style="margin:8px 0 0">Add a class below to get started.</p>'}
       </section>
+     </div>
 
+     <aside class="card phone-scanner" aria-label="Use your phone as the scanner">${phoneScannerHtml(teacher)}</aside>
+
+     <div class="home-rest stack">
       <div class="cols">
         <section class="card">
           <div class="card-head"><h2>My classes</h2>
@@ -58,7 +64,9 @@ export async function renderHome(el, teacher) {
             <td>${s.status === 'live' ? `<a href="control.html?s=${encodeURIComponent(s.sessionId)}">Live · open</a>` : s.status === 'ended' && s.questions ? `<a href="#/report/${esc(s.sessionId)}">Report</a>` : `<span class="chip">${esc(s.status)}</span>`}</td></tr>`).join('')}
           </tbody></table></div>` : '<p class="empty">Sessions you run will appear here, each with a report.</p>'}
       </section>
+     </div>
     </div>`;
+  bindPhoneScanner(el);
 
   const renderSets = (tab) => {
     try { localStorage.setItem(SET_TAB_KEY, tab); } catch { /* not remembered */ }

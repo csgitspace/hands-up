@@ -26,9 +26,10 @@
     .hud.top { top: 0; padding-top: max(10px, env(safe-area-inset-top)); padding-bottom: 16px; display: flex; align-items: center; gap: 14px;
       background: linear-gradient(rgba(18, 13, 27, 0.9), rgba(18, 13, 27, 0)); }
     .q { flex: 1; min-width: 0; }
-    .q .label { font-size: 0.8rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #cfc6de; display: flex; gap: 8px; align-items: center; }
+    .q .label { font-size: 0.8rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #cfc6de; display: flex; gap: 8px; align-items: center; white-space: nowrap; }
+    #qLabel { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
     .q .text { font-size: 1.05rem; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .pill { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 0.75rem; font-weight: 800; letter-spacing: 0.04em; background: rgba(255, 255, 255, 0.15); color: #fff; }
+    .pill { flex-shrink: 0; display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 0.75rem; font-weight: 800; letter-spacing: 0.04em; background: rgba(255, 255, 255, 0.15); color: #fff; }
     .pill.open { background: #1f9d55; }
     .pill.closed { background: #b07d00; }
     .pill.revealed { background: #63419a; }
@@ -36,7 +37,7 @@
     .progress { font-size: 2.4rem; font-weight: 850; line-height: 1; font-variant-numeric: tabular-nums; }
     .progress small { font-size: 1.1rem; color: #cfc6de; font-weight: 700; }
     .remote { display: flex; gap: 8px; }
-    .remote .btn { min-height: 52px; font-size: 1.05rem; }
+    .hud.top .btn { min-height: 52px; font-size: 1.05rem; }
     .btn.step { background: #1f9d55; min-width: 170px; }
     .btn.step:disabled { background: #555; }
     .btn.ghost { background: rgba(255, 255, 255, 0.14); color: #fff; }
@@ -50,6 +51,8 @@
     .chip-n.pop { animation: pop 0.45s ease-out; }
     @keyframes pop { 0% { transform: scale(1.35); background: #3ddc84; } 100% { transform: scale(1); } }
     .status { display: flex; gap: 16px; flex-wrap: wrap; font-size: 0.82rem; color: #cfc6de; margin-top: 8px; }
+    .status .notice { flex-basis: 100%; color: #ffd27a; font-weight: 700; }
+    .chip-summary { display: none; }
 
     .screen { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 5; background: var(--bg); color: var(--ink); overflow-y: auto;
       -webkit-user-select: text; user-select: text; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; }
@@ -61,6 +64,43 @@
     .hint { color: var(--grey); max-width: 520px; font-size: 0.95rem; }
     .joinmode { position: fixed; left: 50%; top: max(16px, env(safe-area-inset-top)); transform: translateX(-50%); z-index: 3; background: rgba(255, 255, 255, 0.95); color: var(--ink);
       border-radius: 16px; padding: 12px 18px; text-align: center; font-weight: 650; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35); }
+    /* Phones: the card grid folds into one line listing the cards not read yet (tap it for every
+       number), and the controls shrink so the camera keeps most of the screen. */
+    @media (max-width: 600px), (max-height: 500px) {
+      .progress { font-size: 1.9rem; }
+      .progress small { font-size: 1rem; }
+      .hud.top .btn { min-height: 44px; font-size: 1rem; padding: 0 14px; }
+      .btn.step { min-width: 100px; }
+      .wide { display: none; }
+      .chip-summary { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0 14px; border: 0; border-radius: 12px;
+        background: rgba(255, 255, 255, 0.1); color: #fff; font: inherit; font-size: 0.95rem; text-align: left; cursor: pointer; }
+      .chip-summary .sum-text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .chip-summary .sum-toggle { flex-shrink: 0; font-size: 0.85rem; font-weight: 800; color: #cfc6de; }
+      .hud.bottom { padding-top: 8px; }
+      .hud.bottom:not(.expanded) .chips { display: none; }
+      .chips { margin-top: 8px; max-height: 36vh; overflow-y: auto; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); }
+      .chip-n { height: 40px; }
+      .status { font-size: 0.75rem; gap: 4px 12px; margin-top: 6px; align-items: center; }
+      .status .tech { display: none; }
+    }
+    /* Upright phone: question and Help on the first row, count and remote buttons on the second. */
+    @media (max-width: 600px) {
+      .hud.top { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "q q help" "progress remote remote"; gap: 8px 10px; padding-bottom: 14px;
+        background: linear-gradient(rgba(18, 13, 27, 0.92) 70%, rgba(18, 13, 27, 0)); }
+      .q { grid-area: q; }
+      .hud.top .help { grid-area: help; justify-self: end; }
+      .progress { grid-area: progress; }
+      .remote { grid-area: remote; justify-content: flex-end; }
+      .joinmode { left: max(16px, env(safe-area-inset-left)); right: max(16px, env(safe-area-inset-right)); transform: none; }
+    }
+    /* Sideways phone: one thin row top and bottom. */
+    @media (max-height: 500px) {
+      .hud.top { padding-top: max(6px, env(safe-area-inset-top)); padding-bottom: 10px; gap: 10px; }
+      .hud.bottom { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; padding-bottom: max(6px, env(safe-area-inset-bottom)); }
+      .chip-summary { flex: 1 1 260px; width: auto; }
+      .chips { order: 3; flex-basis: 100%; max-height: 40vh; }
+      .status { margin-top: 0; }
+    }
   </style>
 </head>
 <body>
@@ -79,13 +119,14 @@
     <div class="progress" aria-live="polite"><span id="answered">0</span><small> / <span id="total">0</span></small></div>
     <div class="remote">
       <button class="btn ghost hidden" id="btnReopen" type="button">Reopen</button>
-      <button class="btn ghost hidden" id="btnReveal" type="button">Reveal now</button>
+      <button class="btn ghost hidden" id="btnReveal" type="button">Reveal<span class="wide"> now</span></button>
       <button class="btn step" id="btnStep" type="button">Start</button>
-      <button class="btn ghost help" type="button" data-help="scanner" aria-label="Help">?</button>
     </div>
+    <button class="btn ghost help" type="button" data-help="scanner" aria-label="Help">?</button>
   </header>
 
   <div class="hud bottom hidden" id="hudBottom">
+    <button class="chip-summary" id="chipSummary" type="button" aria-expanded="false" aria-controls="chips"><span class="sum-text" id="sumText"></span><span class="sum-toggle" id="sumToggle">Show all</span></button>
     <div class="chips" id="chips"></div>
     <div class="status" id="status"></div>
   </div>

@@ -8,12 +8,14 @@ import { renderReport } from './report-view.js';
 import { renderAdmin } from './admin-view.js';
 import { bindHelp } from '../ui/help.js';
 import { errorPanel } from '../ui/errors.js';
+import { openPhoneScanner } from './phone-scanner.js';
 
 const view = document.getElementById('view');
 let helpTopic = 'home';
 
 function showWho(t) {
   document.getElementById('who').classList.toggle('hidden', !t);
+  document.getElementById('btnPhone').classList.toggle('hidden', !t);
   document.getElementById('adminLink').classList.toggle('hidden', !(t && t.role === 'admin'));
   document.getElementById('whoName').textContent = t ? t.name || t.email : '';
 }
@@ -68,6 +70,7 @@ document.getElementById('btnSignOut').addEventListener('click', () => {
   location.hash = '#/';
   route();
 });
+document.getElementById('btnPhone').addEventListener('click', () => openPhoneScanner(currentTeacher()));
 window.addEventListener('hashchange', route);
 bindHelp(() => helpTopic);
 route();

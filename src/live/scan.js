@@ -22,6 +22,7 @@ const QUEUE_KEY = 'handsup.scan.queue';
 const HELP_SEEN_KEY = 'handsup.scan.helpSeen';
 const FLUSH_MS = 800;
 const HEARTBEAT_MS = 10000;
+const NOTICE_MS = 8000;
 const FATAL = new Set(['FORBIDDEN', 'SESSION_NOT_FOUND', 'SESSION_ENDED', 'VERSION_MISMATCH']);
 
 const store = {
@@ -42,6 +43,7 @@ let mode = 'idle'; // idle | join (looking for a join QR) | live
 let lastFrame = null;
 let frameLog = [];
 let online = true;
+let notice = null; // {text, until} shown on the status line
 const tracker = new StabilityTracker({ minReads: 2, minMs: 150 });
 const mine = new Map(); // card -> letter this scanner accepted for the current question
 const queue = new Map(); // card -> {card, answer, t} waiting to be sent
@@ -234,6 +236,11 @@ function render() {
     el.classList.toggle('got', got);
     el.querySelector('small').textContent = got ? mine.get(c) || '✓' : '';
   }
+  // Phones show this one line instead of the grid: the cards still to find.
+  const missing = v.cards.filter((c) => !answered.has(c));
+  $('sumText').innerHTML = v.status === 'lobby' ? `${v.cards.length} card${v.cards.length === 1 ? '' : 's'} in this class`
+    : missing.length ? `<strong>${missing.length} not read:</strong> ${missing.join(', ')}`
+      : `<strong>All ${v.cards.length} cards read</strong>`;
   renderStatus();
 }
 
@@ -242,19 +249,27 @@ function renderStatus() {
   const span = frameLog.length > 1 ? (frameLog[frameLog.length - 1] - frameLog[0]) / 1000 : 0;
   const fps = span > 0 ? (frameLog.length - 1) / span : 0;
   $('status').innerHTML = [
-    `<span>${deviceLabel} · ${s.width || '–'}×${s.height || '–'} · ${fps.toFixed(0)} fps · ${lastFrame ? lastFrame.dets.length : 0} in view</span>`,
+    `<span><span class="tech">${deviceLabel} · ${s.width || '–'}×${s.height || '–'} · ${fps.toFixed(0)} fps · </span>${lastFrame ? lastFrame.dets.length : 0} in view</span>`,
     `<span>${online ? '● Connected' : '○ Reconnecting… answers are kept and sent when the connection is back'}${queue.size ? ` · ${queue.size} to send` : ''}</span>`,
     '<span style="margin-left:auto"><button class="btn small secondary" id="btnLeave" type="button">Leave session</button></span>',
   ].join('');
   $('btnLeave').onclick = () => { if (confirm('Leave this session?')) leave(''); };
+  if (notice && notice.until > Date.now()) {
+    const n = document.createElement('span');
+    n.className = 'notice';
+    n.textContent = notice.text;
+    $('status').prepend(n);
+  }
   if (view) {
     const pill = $('statusPill');
     if (!online) { pill.textContent = 'Reconnecting…'; pill.className = 'pill offline'; }
   }
 }
 
+/** A message for the status line. It stays for NOTICE_MS (the status line redraws every second). */
 function setStatus(message) {
-  $('status').textContent = message;
+  notice = { text: message, until: Date.now() + NOTICE_MS };
+  renderStatus();
 }
 
 // ---------- scanning ----------
@@ -373,6 +388,11 @@ $('btnTypeCode').addEventListener('click', () => showJoin(''));
 $('btnStep').addEventListener('click', () => remote('next'));
 $('btnReveal').addEventListener('click', () => remote('reveal'));
 $('btnReopen').addEventListener('click', () => remote('reopen'));
+$('chipSummary').addEventListener('click', () => {
+  const open = $('hudBottom').classList.toggle('expanded');
+  $('chipSummary').setAttribute('aria-expanded', String(open));
+  $('sumToggle').textContent = open ? 'Hide' : 'Show all';
+});
 window.addEventListener('online', () => flush());
 bindHelp('scanner');
 document.addEventListener('pointerdown', unlockAudio, { once: true });

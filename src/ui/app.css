@@ -21,6 +21,43 @@
 .hero .btn.go { background: #fff; color: var(--purple-dark); font-size: 1.05rem; min-height: 48px; padding: 0 26px; }
 .hero .btn.go:hover { background: var(--tint); }
 
+/* "Use your phone as the scanner": a box on the right of the home screen, and a dialog from the header. */
+.phone-btn { gap: 6px; margin-right: 10px; }
+.icon { vertical-align: -3px; }
+.home-grid { display: grid; grid-template-columns: minmax(0, 1fr) 290px; grid-template-rows: auto 1fr; grid-template-areas: "hero phone" "rest phone"; gap: 18px; align-items: start; }
+.home-hero { grid-area: hero; }
+.home-rest { grid-area: rest; }
+.home-grid > .phone-scanner { grid-area: phone; border: 2px solid var(--lavender); }
+@media (min-height: 760px) { .home-grid > .phone-scanner { position: sticky; top: 16px; } } /* stays in view on a long page, if the window fits it */
+.home-grid > .phone-scanner .phone-body { flex-direction: column; align-items: center; }
+.phone-scanner h2 { font-size: 1.2rem; margin: 0 0 12px; }
+.phone-body { display: flex; gap: 18px; align-items: flex-start; }
+.phone-qr { flex: 0 0 auto; width: 176px; }
+.phone-qr svg { display: block; width: 100%; height: auto; }
+.phone-steps { margin: 0 0 10px; padding-left: 20px; font-size: 0.9rem; line-height: 1.45; }
+.phone-steps li + li { margin-top: 6px; }
+.phone-link { margin: 0 0 10px; color: var(--grey); overflow-wrap: anywhere; }
+.phone-here { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--line); font-size: 0.85rem; color: var(--grey); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+@media (max-width: 1000px) {
+  .home-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "hero" "phone" "rest"; }
+  .home-grid > .phone-scanner { position: static; }
+  .home-grid > .phone-scanner .phone-body { flex-direction: row; align-items: flex-start; }
+}
+/* Already on a phone: a QR code is no use there, so the box offers "Open the scanner" instead. */
+@media (max-width: 600px) {
+  .phone-qr, .phone-steps, .phone-link { display: none; }
+  .app-header { gap: 8px; padding: 10px 12px; flex-wrap: wrap; }
+  .app-header .by, .who > span, .wide-only { display: none; }
+  .app-header .wordmark { font-size: 1.1rem; }
+  .app-header img { width: 32px; height: 32px; }
+  .app-header .btn { white-space: nowrap; padding: 0 10px; }
+  .app-header .help { margin-right: 0 !important; }
+  .phone-btn { margin-right: 0; text-transform: capitalize; }
+}
+@media (max-width: 420px) {
+  .app-header .wordmark { display: none; }
+}
+
 .list { list-style: none; margin: 0; padding: 0; }
 .list li { border-top: 1px solid var(--line); }
 .list li:first-child { border-top: 0; }

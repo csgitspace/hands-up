@@ -11,6 +11,7 @@ const TOPICS = {
         <li><strong>Print cards</strong> once (Large size, laminated with <strong>matte</strong> film). One set of cards 1–40 works for all your classes; each student keeps the same number in your class.</li>
         <li><strong>Start a session.</strong> Pick the class and the questions. The control screen opens on your laptop; connect the iPad and the classroom display from there.</li>
       </ol>
+      <p><strong>Use your phone as the scanner:</strong> point your phone's camera at the code in the <em>Scanner</em> box on the right of the home screen, or click <strong>Phone scanner</strong> at the top of any page. Then add it to your Home Screen.</p>
       <p class="help-tip">After each session, its <strong>Report</strong> appears under Recent sessions and on the class page.</p>`,
   },
   class: {
@@ -73,7 +74,7 @@ C) Ribosome</pre></li>
       <p>Press <kbd>Space</kbd> (or the green button) to walk through: <strong>Start</strong> the question → <strong>Close answers</strong> → <strong>Reveal answer</strong> → <strong>Next</strong>. <em>Reveal now</em> closes and reveals in one step. <em>Reopen</em> lets a few more students answer if you closed too early; answers already in are kept.</p>
       <p><strong>Quick question</strong> asks something out loud: students answer A–D and you can set the right answer when you reveal. <strong>All questions</strong> lets you jump to any question or ask one again.</p>
       <h3>Connecting</h3>
-      <p>On the iPad, open the Hands Up scanner and tap <em>Scan the code</em> to scan the QR on this screen (or type the code). For the board, click <strong>Open panel view</strong> and move that window to the panel, or open present.html on the panel and type the code.</p>
+      <p>Point a phone or iPad camera at the QR on this screen: it opens the scanner and joins. In the scanner app you can also tap <em>Scan the code</em>, or type the code. For the board, click <strong>Open panel view</strong> and move that window to the panel, or open present.html on the panel and type the code.</p>
       <h3>Privacy</h3>
       <p>The board only ever shows totals. If your laptop screen is showing on the board, press <strong>Hide names</strong> (<kbd>H</kbd>).</p>
       <h3>Shortcuts</h3>
@@ -92,10 +93,10 @@ C) Ribosome</pre></li>
       <p>Type the 4-letter code from the teacher's screen, or tap <strong>Scan the code</strong> and point the camera at the QR code there.</p>
       <h3>Sweeping</h3>
       <ol class="help-steps">
-        <li>Hold the iPad sideways at chest height.</li>
+        <li>Hold the iPad (or phone) sideways at chest height.</li>
         <li>Pan slowly across each row, pausing a moment on each group of cards.</li>
         <li>A card's box turns <strong style="color:#1f7a4d">green</strong> when it's captured. <strong style="color:#8a5a00">Amber</strong> means it's still being confirmed: slow down. <strong style="color:#b3261e">Red</strong> means the card is tilted too far.</li>
-        <li>The numbers along the bottom light up as cards are captured, so you can see who's left.</li>
+        <li>The numbers along the bottom light up as cards are captured, so you can see who's left. On a phone, the bar at the bottom lists the cards not read yet; tap it to see every number.</li>
       </ol>
       <h3>Remote</h3>
       <p>The green button runs the question from here: Start → Close → Reveal → Next. <em>Reveal now</em> closes and reveals in one step; <em>Reopen</em> lets more students answer.</p>
@@ -103,7 +104,7 @@ C) Ribosome</pre></li>
       <ul>
         <li><strong>Camera blocked:</strong> Settings → Safari → Camera → Allow, then reopen the scanner.</li>
         <li><strong>Cards not reading:</strong> move closer, keep a window behind you rather than behind the students, and use matte cards (glossy ones glare). A card that never reads may need a reprint.</li>
-        <li><strong>Wi-Fi drops:</strong> keep sweeping. Answers are kept on the iPad and sent when the connection is back.</li>
+        <li><strong>Wi-Fi drops:</strong> keep sweeping. Answers are kept on the iPad or phone and sent when the connection is back.</li>
       </ul>
       <p class="help-tip">Add this page to the Home Screen (Share → Add to Home Screen) so it opens full screen, like an app.</p>`,
   },
